@@ -26,6 +26,7 @@ export const EnvSchema = z.object({
     .transform((value) => value === 'true'),
   WEATHER_PROVIDER: z.enum(['mock']).default('mock'),
   CLOCK: z.enum(['simulated', 'system']).default('simulated'),
+  // The in-app channel: delivered notifications go into the chat thread (src/engine/deliver.ts).
   NOTIFY: z.enum(['feed']).default('feed'),
   DATABASE_URL: z.string().min(1).default('./data/app.db'),
   TZ_DEFAULT: z.string().min(1).default('Europe/London'),

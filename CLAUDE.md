@@ -7,13 +7,14 @@ More detail: `docs/architecture.md`, `docs/decisions/`.
 ## Architecture rules (non-negotiable)
 
 - **The LLM only turns user text into a Zod `Intent`** (and may rephrase a template answer). It never decides weather outcomes and never invents numbers.
-- **Intent schema:** closed enums for anything that drives code: `kind`, and the activity id from an allowed list built per request (built-ins + the user's custom activities + `"other"`). Free text for `placeRef` and `timeRef`; code resolves them. For `"other"`, bounded `customConditions`: `maxRainProb` 0–1, `minTempC` −10–35, `maxWindMph` 0–60, `needsDaylight`.
+- **Intent schema:** closed enums for anything that drives code: `kind` (activity_check, forecast, save_routine, save_preference, save_place, change_routine, feedback, unsupported), and the activity id from an allowed list built per request (built-ins + the user's custom activities + `"other"`). Free text for `placeRef` and `timeRef`; code resolves them. For `"other"`, bounded `customConditions`: `maxRainProb` 0–1, `minTempC` −10–35, `maxWindMph` 0–60, `needsDaylight`. For `change_routine`, a bounded `routineChange`: `action` stop | pause | resume | update, `days` (replaces), `removeDays`, `time` "HH:mm", `shiftMinutes` −180–180, `durationMin` 15–240; code picks which routine.
 - **All weather decisions are pure functions in `src/core`:** the scorers and `shouldNotify`.
 - **`src/chat` orchestrates** (deps injected via `src/server/deps.ts`); `src/core` stays pure.
 - **`src/core` has no IO:** no `Date.now()`, no `fetch`, no db, no `ai`. Time comes from the injected `Clock`. Biome `noRestrictedImports` enforces the import boundary.
 - **Every external dependency** (weather, clock, places/geocoding, push, LLM) sits behind an interface in `src/providers`. The mock or local implementation is the default, except the LLM: it is an `LlmAdapter` (`src/providers/llm/adapter.ts`), Gemini by default, Ollama switchable via `LLM_PROVIDER`. Callers only see `LlmAdapter`.
 - **Templates come first.** The app must still answer with no LLM (no key, provider down, bad output): keyword fallback + templates.
-- **Notifications:** insert the row with a unique `dedup_key` _before_ delivering. Never send twice. `shouldNotify` checks that the alert is relevant, material, new, actionable and allowed. Hysteresis: warn at ≥ 0.6, all-clear below 0.3, at most one update per occurrence.
+- **Notifications:** insert the row with a unique `dedup_key` _before_ delivering. Never send twice. Delivering = marking it delivered + appending it to the user's chat thread (kind `notification`) in one transaction; the user replies to it in the chat. `shouldNotify` checks that the alert is relevant, material, new, actionable and allowed. Hysteresis: warn at ≥ 0.6, all-clear below 0.3, at most one update per occurrence.
+- **Routines learned and changed in the chat:** after an activity question the assistant may offer "Is this a regular thing?" (a footer the first time; the card open when the same question came on two days). When to offer is deterministic code (`core/routines/suggest-routine.ts`): never when a routine already covers it (±60 min), while snoozed (Not now, 7 days) or after "Don't ask", or twice a day per activity. Changes in words ("1h earlier", "only on Tuesdays", "I stopped cycling") always go through a confirm card that shows the diff (`applyRoutineChange`). Every save or change from the chat runs one engine tick at once (`ChatDeps.recheck`). See ADR-009.
 - **Activities:** built-ins have their own scorers. Thresholds = shared defaults (`activities`) merged with per-user overrides (`user_activity_settings`). Custom activities are per-user rows that use the generic scorer, saved only after the user confirms. Nothing ever adds to the global list automatically.
 - **Network:** weather, clock, places, notifications, db and tests stay local/offline (mocks are the default). The ONLY outbound call on the default path is the LLM adapter (Gemini → Google) when `GEMINI_API_KEY` is set. With `LLM_PROVIDER=ollama` the app is fully offline. No CDN fonts, no telemetry, no other external APIs. Send the LLM only the user message + the allowed activity list, never stored personal data (home/work addresses).
 
@@ -35,44 +36,68 @@ More detail: `docs/architecture.md`, `docs/decisions/`.
 | `build` / `start`                                     | Production build; `start` serves `dist/` with srvx                     |
 | `typecheck` / `lint` / `format`                       | `tsc --noEmit` / `biome check .` / `biome check --write .`             |
 | `test` / `test:watch`                                 | Vitest unit tests (excludes `tests/evals`)                             |
-| `test:evals`                                          | Intent golden set vs the active LLM (~21 real calls; run manually)     |
+| `test:evals`                                          | Intent golden set vs the active LLM (~31 real calls; run manually)     |
 | `check`                                               | typecheck + lint + test (definition of done)                           |
 | `db:generate` / `db:migrate` / `db:seed` / `db:reset` | Drizzle migrations; `db:reset` = delete db, migrate, seed              |
 | `llm:pull`                                            | `ollama pull $OLLAMA_MODEL`, whatever `LLM_PROVIDER` is                |
 | `llm:check`                                           | Active adapter: key/model + a 1-token generation probe                 |
 | `setup`                                               | install check → `db:reset` → `llm:check`                               |
-| `demo:reset`                                          | clear + reseed the db in place (safe while the server runs) + sim clock to Mon 14 Jun 2027 08:00 |
+| `demo:reset`                                          | clear + reseed the db in place (safe while the server runs) + sim clock to Mon 14 Jun 2027 08:00 + default weather: versioned scenarios active, plain scenarios as editable custom events |
 
 Fresh clone: `bun install` → `cp .env.example .env` → add `GEMINI_API_KEY` to `.env` (the user does this; never commit it, never read `.env`) → `bun run setup` → `bun run dev` → open http://localhost:3000. Optional: `bun run demo:reset` before a demo. `setup` ends with `llm:check`, which fails with a clear message if the key is missing/invalid; the app still works without it. Ollama is optional: `brew install ollama` → `ollama serve` → set `OLLAMA_MODEL` → `bun run llm:pull` → `LLM_PROVIDER=ollama`.
 
-Env (`.env`, validated by Zod in `src/config/env.ts`, fails fast): `LLM_PROVIDER` (`gemini` | `ollama`), `GEMINI_API_KEY` (may be empty → keyword fallback), `GEMINI_MODEL`, `LLM_REPHRASE` (default false: optional Gemini rephrase of template answers, numbers-checked), `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `WEATHER_PROVIDER`, `CLOCK`, `NOTIFY`, `DATABASE_URL`, `TZ_DEFAULT`. See `.env.example`.
+Env (`.env`, validated by Zod in `src/config/env.ts`, fails fast): `LLM_PROVIDER` (`gemini` | `ollama`), `GEMINI_API_KEY` (may be empty → keyword fallback), `GEMINI_MODEL`, `LLM_REPHRASE` (default false: optional Gemini rephrase of template answers, numbers-checked), `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `WEATHER_PROVIDER`, `CLOCK`, `NOTIFY` (`feed`: the in-app channel, i.e. notifications delivered into the chat thread), `DATABASE_URL`, `TZ_DEFAULT`. See `.env.example`.
 
 ## Folder map
 
 ```
-src/routes       TanStack routes (index = chat + feed + demo panel)
-src/components   React UI
-src/server       server functions: chat.ts, feed.ts, demo.ts
-src/chat         application layer: understand → ground → decide → speak, actions; uses injected
-                 deps; src/core never imports it
-src/core         PURE logic: intent/ (schema, keyword-fallback), time/resolve.ts,
+src/routes       TanStack routes (index = chat (notifications arrive in it) + tabbed card (Today |
+                 My routines | My places) + demo panel (clock with the last check's decisions; "Start
+                 from scratch": Clear weather, Clear routines, Clear places, then Reset demo);
+                 full-width weather editor below, the one place to see and edit weather)
+src/components   React UI: ChatPanel → MessageList (AnswerCard, NotificationBubble with FeedbackButtons
+                 and quick replies), use-chat (polls 3 s + refetch on demo:changed), side panels, editor
+src/server       server functions: chat.ts (incl. notification 👍/👎), demo.ts, routines.ts, places.ts,
+                 weather-editor.ts
+src/chat         application layer: understand → ground (+ ground-trip: a reply's context from the
+                 latest notification) → decide → speak, actions, notification feedback, routine
+                 offers (routine-offers, offer-context: "weekdays at 8:15" after the offer, Watch it /
+                 Not now / Don't ask), routine changes (routine-changes + routine-change-actions);
+                 uses injected deps (incl. `recheck`: one engine tick); src/core never imports it
+src/core         PURE logic: intent/ (schema, keyword-fallback + schedule-words + routine-change-words), time/ (resolve.ts, trip-time.ts),
                  activities/ (umbrella, route, best-window, generic scorers, thresholds.ts),
-                 notify/ (should-notify, dedup-key, templates), places/ (place resolution),
-                 routines/ (weekly rule + occurrences), preferences/ (preference → threshold
+                 notify/ (should-notify, dedup-key, templates, quick-replies), places/ (place
+                 resolution, postcode parsing, new-place checks, places-panel text),
+                 routines/ (weekly rule + occurrences, panel row text, routine-change: apply + diff
+                 text, suggest-routine: when to offer, question-time), preferences/ (preference → threshold
                  overrides), answer/ (answer/reply templates, hourly strip, numbers check),
                  lib/ (tiny numeric helpers)
-src/engine       tick.ts: evaluates active routines on each clock tick
-src/providers    clock/ (System, Simulated), weather/ (Mock: regions + baseline + scenarios),
-                 llm/ (adapters: gemini (default), ollama; registry in index.ts), places/ (seeded + postcodes)
+src/engine       proactive engine: tick.ts (evaluates active routines on each clock tick), run-ticks
+                 (one tick per 15-min step crossed), scheduler (CLOCK=system), deliver (into the
+                 chat thread), today card, routines (panel list, pause/resume, delete), places
+                 (panel list, add, delete), demo-controls (time travel, remove scenario, reset; weather changes
+                 tick at once), demo-clears (clear weather / all routines / unused saved places;
+                 home, work and places in use stay), weather-week + weather-week-scenarios +
+                 weather-events (weather editor: week view, chips, ghosts, save/delete + tick)
+src/lib          client-safe shared code: view types, demo week, weather editor maths (week-calendar,
+                 grid-drag, event-lanes, weather-kinds, presets, custom-weather validation, event-form)
+src/providers    clock/ (System, Simulated), weather/ (Mock: regions + flat fair-weather baseline +
+                 layers: scenarios → custom events; demo-state, custom-weather),
+                 llm/ (adapters: gemini (default), ollama; registry in index.ts), places/ (seeded + local
+                 postcode map, the only way to locate a new place)
 src/db           schema, client, migrate, seed, reset, migrations/
 src/config       env.ts
 scripts/         install-check, llm-pull, llm-check, demo-reset
-scenarios/       weather scenario JSON (commute-rain, sunny-saturday-brighton, flip-flop)
+scenarios/       weather scenario JSON: versioned (commute-rain, flip-flop: stay locked scenarios)
+                 and plain ones that reset turns into editable events (mon-cloudy-cool,
+                 thu-afternoon-gale, thu-rain-on-ride-home, fri-morning-showers, sat-heatwave, sun-thunderstorm,
+                 sunny-saturday-brighton)
 tests/evals      intent golden set (needs the active LLM)
-data/            gitignored: app.db, sim-clock.json
+data/            gitignored: app.db, sim-clock.json, demo-state.json (active scenarios + custom
+                 weather events)
 ```
 
-Tables: users, places, routines, activities, user_activity_settings, notifications (`dedup_key` UNIQUE), feedback, messages. Seed: demo user "Sam" (home Clapham, work Shoreditch); built-in activities umbrella, cycling, beach.
+Tables: users, places, routines, activities (custom ones carry `keywords` for the keyword fallback), user_activity_settings, notifications (`dedup_key` UNIQUE), feedback, activity_questions (activity, place ids, the local time asked about; read by the routine offer), routine_offer_dismissals (Not now = snooze until, Don't ask = never), messages (the chat thread; delivered notifications are rows with kind `notification` + `notification_id`; `created_at` is simulated time, order is rowid). Seed: demo user "Sam" (home Clapham, work Shoreditch; saved places Clapham Common SW4 and London Fields Lido E8); built-in activities umbrella, cycling, beach; Sam's custom activities Soccer and Swimming (generic scorer, with `keywords`); routines `routine-soccer` (Clapham Common, Mon–Fri 09:00, 120 min), `routine-swim` (London Fields Lido, Mon–Fri 14:00, 120 min) and `routine-ride-home` (cycling Shoreditch → Clapham, Mon–Fri 17:00, 120 min).
 
 ## Conventions
 

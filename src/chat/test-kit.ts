@@ -1,13 +1,15 @@
 // Test kit for the chat layer: a migrated + seeded in-memory SQLite, the simulated clock, the
 // mock weather with the real scenarios, and fake LLM adapters (canned intents, or "down").
 // Never calls a real LLM: every model reply is scripted (MockLanguageModelV4).
+import { notInArray } from 'drizzle-orm'
 import type { DateTime } from 'luxon'
 import type { Intent } from '@/core/intent/schema'
 import { parseLocalDateTime } from '@/core/time/local-time'
 import { createDb, type Db } from '@/db/client'
 import { applyMigrations } from '@/db/migrate'
 import { createChatRepository } from '@/db/repositories/chat-repository'
-import { DEMO_USER_ID, seed } from '@/db/seed'
+import { routineOfferDismissals, routines } from '@/db/schema'
+import { DEMO_USER_ID, SEEDED_ROUTINE_IDS, seed } from '@/db/seed'
 import { DEMO_START, SimulatedClock } from '@/providers/clock/simulated-clock'
 import type { LlmAdapter } from '@/providers/llm'
 import { POSTCODE_MAP } from '@/providers/places/postcode-map'
@@ -29,12 +31,15 @@ export interface ChatWorld {
   db: Db
   /** Sends a message as Sam. */
   say: (text: string) => Promise<ChatReply>
+  /** How many times the chat asked the engine to re-check (no engine here: just counted). */
+  rechecks: { count: number }
 }
 
 export function createChatWorld(llm: LlmAdapter, now: DateTime = DEMO_START): ChatWorld {
   const { db } = createDb(':memory:')
   applyMigrations(db)
   seed(db)
+  const rechecks = { count: 0 }
   const deps: ChatDeps = {
     clock: new SimulatedClock(now),
     weather: new MockWeatherProvider({ seed: DEFAULT_WEATHER_SEED, scenarios: SCENARIOS }),
@@ -42,8 +47,24 @@ export function createChatWorld(llm: LlmAdapter, now: DateTime = DEMO_START): Ch
     repo: createChatRepository(db),
     postcodes: POSTCODE_MAP,
     rephrase: false,
+    recheck: async () => {
+      rechecks.count += 1
+    },
   }
-  return { deps, db, say: (text) => handleMessage(deps, { userId: SAM, text }) }
+  return { deps, db, rechecks, say: (text) => handleMessage(deps, { userId: SAM, text }) }
+}
+
+/** Routines saved through the chat: every row except Sam's seeded ones. */
+export function routinesSavedFromChat(world: ChatWorld) {
+  return world.db.select().from(routines).where(notInArray(routines.id, SEEDED_ROUTINE_IDS)).all()
+}
+
+/** As if Sam had pressed "Don't ask about …" on a routine offer for this activity key. */
+export function neverOfferRoutineFor(world: ChatWorld, activityKey: string): void {
+  world.db
+    .insert(routineOfferDismissals)
+    .values({ userId: SAM, activityKey, kind: 'never', until: null })
+    .run()
 }
 
 /** An LLM that returns these intents, one per message, in order (the last one repeats). */

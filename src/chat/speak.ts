@@ -42,6 +42,7 @@ export async function speakAnswer(
     strip: decision.strip,
     action: null,
     clarification: null,
+    quickReplies: [],
     details: {
       decision: `answer:${activity.scorer}`,
       resolvedPlace: place.label,
@@ -105,7 +106,7 @@ function beyondForecastReply(time: ResolvedTime): ReplyDraft {
   return { ...reply, details }
 }
 
-function wordAnswer(
+export function wordAnswer(
   deps: ChatDeps,
   templateText: string,
   message: string,
@@ -114,6 +115,6 @@ function wordAnswer(
   return rephraseAnswer(deps.llm, { templateText, userMessage: message })
 }
 
-function windowView(time: ResolvedTime): ChatTrace['resolvedWindow'] {
+export function windowView(time: ResolvedTime): ChatTrace['resolvedWindow'] {
   return { label: time.label, start: time.window.start, end: time.window.end }
 }

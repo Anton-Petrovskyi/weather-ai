@@ -1,7 +1,14 @@
 // Applies the cross-field rules the LLM's JSON schema can't express (Gemini accepts no unions
 // or refinements): each optional field is kept only for the kind/activity that uses it, free
 // text is trimmed (blank → null), and an activity outside the allowed list becomes "other".
-import type { AllowedActivityIds, Intent, RoutineDraft } from './schema'
+import type {
+  AllowedActivityIds,
+  Intent,
+  PlaceDraft,
+  RoutineChange,
+  RoutineDraft,
+  Weekday,
+} from './schema'
 import { OTHER_ACTIVITY } from './schema'
 
 export function normalizeIntent(intent: Intent, allowedIds: AllowedActivityIds): Intent {
@@ -13,7 +20,11 @@ export function normalizeIntent(intent: Intent, allowedIds: AllowedActivityIds):
     placeRef: cleanText(intent.placeRef),
     timeRef: cleanText(intent.timeRef),
     customConditions: activity === OTHER_ACTIVITY ? intent.customConditions : null,
+    bestTime: intent.kind === 'activity_check' && intent.bestTime === true ? true : null,
     routine: intent.kind === 'save_routine' ? cleanRoutine(intent.routine) : null,
+    place: intent.kind === 'save_place' ? cleanPlace(intent.place) : null,
+    routineChange:
+      intent.kind === 'change_routine' ? cleanRoutineChange(intent.routineChange) : null,
     preference: intent.kind === 'save_preference' ? intent.preference : null,
     feedback: intent.kind === 'feedback' ? intent.feedback : null,
     clarificationQuestion: intent.needsClarification
@@ -42,4 +53,42 @@ function cleanRoutine(routine: RoutineDraft | null): RoutineDraft | null {
   const fromPlace = cleanText(routine.fromPlace)
   if (fromPlace === null) return null
   return { ...routine, fromPlace, toPlace: cleanText(routine.toPlace) }
+}
+
+/** A place needs both a name and a postcode to be offered for saving. */
+function cleanPlace(place: PlaceDraft | null): PlaceDraft | null {
+  if (place === null) return null
+  const name = cleanText(place.name)
+  const postcode = cleanText(place.postcode)
+  if (name === null || postcode === null) return null
+  return { name, postcode }
+}
+
+/**
+ * Stop, pause and resume carry no fields; an update keeps only what it changes (empty day
+ * lists and a zero shift change nothing). Precedence between fields is applyRoutineChange's.
+ */
+function cleanRoutineChange(change: RoutineChange | null): RoutineChange | null {
+  if (change === null) return null
+  const unchanged: RoutineChange = {
+    action: change.action,
+    days: null,
+    removeDays: null,
+    time: null,
+    shiftMinutes: null,
+    durationMin: null,
+  }
+  if (change.action !== 'update') return unchanged
+  return {
+    ...unchanged,
+    days: nonEmptyDays(change.days),
+    removeDays: nonEmptyDays(change.removeDays),
+    time: cleanText(change.time),
+    shiftMinutes: change.shiftMinutes === 0 ? null : change.shiftMinutes,
+    durationMin: change.durationMin,
+  }
+}
+
+function nonEmptyDays(days: Weekday[] | null): Weekday[] | null {
+  return days === null || days.length === 0 ? null : days
 }

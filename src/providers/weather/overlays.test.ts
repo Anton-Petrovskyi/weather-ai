@@ -1,7 +1,7 @@
 import { DateTime } from 'luxon'
 import { describe, expect, it } from 'vitest'
 import type { ForecastHour } from '@/core/weather/types'
-import { applyHourFields, forecastIssuedAt, pickForecastVersion } from './overlays'
+import { applyHourFields, applyOverlays, forecastIssuedAt, pickForecastVersion } from './overlays'
 import type { Scenario } from './scenario-schema'
 
 function londonTime(local: string): DateTime {
@@ -75,5 +75,21 @@ describe('applyHourFields', () => {
 
   it('uses explicit gusts when given', () => {
     expect(applyHourFields(CALM_HOUR, { windMph: 20, gustMph: 25 }).gustMph).toBe(25)
+  })
+})
+
+describe('applyOverlays', () => {
+  const fivePm = { ...CALM_HOUR, time: '2027-06-15T17:00:00+01:00' }
+  const sixPm = { ...CALM_HOUR, time: '2027-06-15T18:00:00+01:00' }
+  const shower = (from: string, to: string) => ({ from, to, set: { rainProb: 0.8 } })
+
+  it('sets every hour a quarter-hour overlay overlaps, even partly', () => {
+    const hours = applyOverlays([fivePm, sixPm], [shower('2027-06-15T17:15', '2027-06-15T17:45')])
+    expect(hours.map((hour) => hour.rainProb)).toEqual([0.8, 0.1])
+  })
+
+  it('does not touch the hour an overlay ends at', () => {
+    const hours = applyOverlays([fivePm, sixPm], [shower('2027-06-15T16:00', '2027-06-15T18:00')])
+    expect(hours.map((hour) => hour.rainProb)).toEqual([0.8, 0.1])
   })
 })

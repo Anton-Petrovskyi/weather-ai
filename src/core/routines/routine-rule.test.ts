@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { londonIso } from '../activities/test-fixtures'
-import { formatWeeklyRule, nextOccurrences, parseWeeklyRule, type WeeklyRule } from './routine-rule'
+import {
+  departureOn,
+  formatWeeklyRule,
+  nextOccurrences,
+  parseWeeklyRule,
+  type WeeklyRule,
+} from './routine-rule'
 
 const WEEKDAYS_8_15 = 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=8;BYMINUTE=15'
 const EVERY_DAY_8_15 = 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;BYHOUR=8;BYMINUTE=15'
@@ -67,5 +73,11 @@ describe('nextOccurrences', () => {
       '2027-03-28T08:15:00+01:00',
       '2027-03-29T08:15:00+01:00',
     ])
+  })
+})
+
+describe('departureOn', () => {
+  it("gives the rule's London time on that date, in summer time too", () => {
+    expect(departureOn(WEEKDAYS_8_15, '2027-06-15')).toBe(londonIso('2027-06-15T08:15'))
   })
 })

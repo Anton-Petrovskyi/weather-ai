@@ -1,0 +1,12 @@
+{
+  "id": "sun-thunderstorm",
+  "description": "Sunday 20 June in London: thunderstorms from 15:00 to 18:00 (rain chance 90%, 4 mm/h, wind 25 mph, gusts 50 mph). For the calendar and the chat: no routines at weekends. Reset turns it into an editable event.",
+  "regionId": "london",
+  "overlays": [
+    {
+      "from": "2027-06-20T15:00",
+      "to": "2027-06-20T18:00",
+      "set": { "rainProb": 0.9, "rainMm": 4, "windMph": 25, "gustMph": 50 }
+    }
+  ]
+}

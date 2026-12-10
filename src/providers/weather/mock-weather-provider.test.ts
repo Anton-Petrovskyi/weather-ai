@@ -161,9 +161,9 @@ describe('MockWeatherProvider sunny-saturday-brighton scenario', () => {
 
 describe('MockWeatherProvider flip-flop scenario', () => {
   it.each([
-    { asOf: '2027-06-16T15:29', issuedAt: '2027-06-16T15:00:00+01:00', rainy: false },
-    { asOf: '2027-06-16T15:45', issuedAt: '2027-06-16T15:30:00+01:00', rainy: true },
-    { asOf: '2027-06-16T16:15', issuedAt: '2027-06-16T16:00:00+01:00', rainy: false },
+    { asOf: '2027-06-16T15:59', issuedAt: '2027-06-16T15:00:00+01:00', rainy: false },
+    { asOf: '2027-06-16T16:10', issuedAt: '2027-06-16T16:00:00+01:00', rainy: true },
+    { asOf: '2027-06-16T16:20', issuedAt: '2027-06-16T16:15:00+01:00', rainy: false },
     { asOf: '2027-06-16T16:30', issuedAt: '2027-06-16T16:30:00+01:00', rainy: true },
     { asOf: '2027-06-16T16:50', issuedAt: '2027-06-16T16:45:00+01:00', rainy: false },
     { asOf: '2027-06-16T17:10', issuedAt: '2027-06-16T17:00:00+01:00', rainy: true },

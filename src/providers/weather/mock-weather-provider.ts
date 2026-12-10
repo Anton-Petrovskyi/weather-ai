@@ -3,12 +3,12 @@
 // whole 7-day window -> scenario overlays -> daily aggregates -> ForecastSchema. No network, ever.
 import type { DateTime } from 'luxon'
 import { startOfHour, startOfLocalDay } from '@/core/time/local-time'
-import type { Forecast } from '@/core/weather/types'
+import type { Forecast, ForecastHour } from '@/core/weather/types'
 import { aggregateDays } from './aggregate-days'
-import { baselineHours } from './baseline'
+import { baselineHour, hourStartsBetween } from './baseline'
 import { FORECAST_DAY_COUNT, FORECAST_HOUR_COUNT, ForecastSchema } from './forecast-schema'
 import { activeOverlays, applyOverlays, forecastIssuedAt } from './overlays'
-import { nearestRegion } from './regions'
+import { nearestRegion, type Region } from './regions'
 import type { Scenario } from './scenario-schema'
 import type { ForecastRequest, WeatherProvider } from './weather-provider'
 
@@ -23,6 +23,21 @@ function forecastDays(asOf: DateTime): DateTime[] {
   return Array.from({ length: FORECAST_DAY_COUNT }, (_, index) => firstDay.plus({ days: index }))
 }
 
+/**
+ * The weather model for some hours of a region: the seeded baseline, then every scenario's
+ * overlays as issued at asOf (later scenarios win). The forecast and the weather editor share it.
+ */
+export function layeredHours(
+  seed: number,
+  scenarios: readonly Scenario[],
+  region: Region,
+  hourStarts: readonly DateTime[],
+  asOf: DateTime,
+): ForecastHour[] {
+  const baseline = hourStarts.map((hourStart) => baselineHour(seed, region, hourStart))
+  return applyOverlays(baseline, activeOverlays(scenarios, region.id, asOf))
+}
+
 /** Pure forecast generation, shared by the provider and tests. */
 export function generateMockForecast(
   seed: number,
@@ -33,8 +48,8 @@ export function generateMockForecast(
   const days = forecastDays(request.asOf)
   const windowStart = startOfLocalDay(request.asOf)
   const windowEnd = windowStart.plus({ days: FORECAST_DAY_COUNT })
-  const overlays = activeOverlays(scenarios, region.id, request.asOf)
-  const allHours = applyOverlays(baselineHours(seed, region, windowStart, windowEnd), overlays)
+  const hourStarts = hourStartsBetween(windowStart, windowEnd)
+  const allHours = layeredHours(seed, scenarios, region, hourStarts, request.asOf)
   const firstHourIndex = startOfHour(request.asOf).diff(windowStart, 'hours').hours
   return ForecastSchema.parse({
     regionId: region.id,

@@ -1,0 +1,12 @@
+{
+  "id": "sat-heatwave",
+  "description": "Saturday 19 June in London: a hot, dry afternoon from 12:00 to 17:00 (30°C, no rain). No routines at weekends, so it is for the calendar and the chat. Reset turns it into an editable event.",
+  "regionId": "london",
+  "overlays": [
+    {
+      "from": "2027-06-19T12:00",
+      "to": "2027-06-19T17:00",
+      "set": { "tempC": 30, "rainProb": 0, "rainMm": 0 }
+    }
+  ]
+}

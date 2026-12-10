@@ -38,3 +38,14 @@ export function nearestRegion(lat: number, lon: number): Region {
     squaredDistance(lat, lon, region) < squaredDistance(lat, lon, nearest) ? region : nearest,
   )
 }
+
+export function isRegionId(id: string): id is RegionId {
+  return (REGION_IDS as readonly string[]).includes(id)
+}
+
+/** The region with this id (ids come from REGION_IDS, so it always exists). */
+export function regionById(id: RegionId): Region {
+  const region = REGIONS.find((candidate) => candidate.id === id)
+  if (region === undefined) throw new Error(`Unknown region: ${id}`)
+  return region
+}

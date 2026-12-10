@@ -43,7 +43,9 @@ const MANCHESTER_CENTRE: KnownPlace = {
   kind: 'public',
 }
 const SAMS_PLACES = [HOME, WORK, BRIGHTON_SEAFRONT, MANCHESTER_CENTRE]
-const POSTCODES: PostcodeMap = { SW4: { lat: 51.4622, lon: -0.1381, regionId: 'london' } }
+const POSTCODES: PostcodeMap = {
+  SW4: { lat: 51.4622, lon: -0.1381, regionId: 'london', area: 'Clapham' },
+}
 
 function resolve(placeRef: string | null, set: Partial<PlaceQuery> = {}) {
   return resolvePlace({
@@ -116,6 +118,35 @@ describe('resolvePlace', () => {
       regionId: 'london',
     })
     expect(resolve('SW4 6AB')).toMatchObject({ status: 'resolved', matchedBy: 'postcode' })
+  })
+
+  it('resolves a full postcode typed without the space by its outward code', () => {
+    expect(resolve('sw40aa')).toMatchObject({ status: 'resolved', place: { id: 'postcode:SW4' } })
+  })
+
+  it('finds a saved place by name or alias when the user says "the gym" or "my gym"', () => {
+    const gym: KnownPlace = {
+      ...MANCHESTER_CENTRE,
+      id: 'gym',
+      label: 'Gym',
+      aliases: ['gym'],
+      kind: 'saved',
+    }
+    const places = [...SAMS_PLACES, gym]
+    expect(resolve('the gym', { places })).toMatchObject({
+      place: { id: 'gym' },
+      matchedBy: 'label',
+    })
+    expect(resolve('my gym', { places })).toMatchObject({ place: { id: 'gym' } })
+    const climbing: KnownPlace = { ...gym, id: 'wall', label: 'Castle', aliases: ['climbing wall'] }
+    expect(resolve('the climbing wall', { places: [climbing] })).toMatchObject({
+      place: { id: 'wall' },
+      matchedBy: 'alias',
+    })
+  })
+
+  it('still matches "my place" as the alias of home before dropping "my"', () => {
+    expect(resolve('my place')).toMatchObject({ place: HOME, matchedBy: 'alias' })
   })
 
   it('does not know a postcode outside the map', () => {

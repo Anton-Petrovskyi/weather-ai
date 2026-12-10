@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon'
 import { describe, expect, it } from 'vitest'
-import { baselineHours, diurnalFraction } from './baseline'
+import { baselineHours } from './baseline'
 import { REGIONS } from './regions'
 
 const SEED = 42
@@ -11,36 +11,39 @@ function sampleWeek(weekStart: string) {
   return REGIONS.flatMap((region) => baselineHours(SEED, region, from, from.plus({ days: 7 })))
 }
 
-describe('baselineHours', () => {
+describe('baselineHours (fair weather everywhere)', () => {
   it.each(SAMPLE_WEEK_STARTS)(
-    'stays quiet (rain prob <= 0.25, <= 0.3 mm) in the week of %s',
+    'is dry (rain chance <= 5%%, 0 mm) in the week of %s',
     (weekStart) => {
       for (const hour of sampleWeek(weekStart)) {
-        expect(hour.rainProb).toBeLessThanOrEqual(0.25)
-        expect(hour.rainMm).toBeLessThanOrEqual(0.3)
+        expect(hour.rainProb).toBeLessThanOrEqual(0.05)
+        expect(hour.rainMm).toBe(0)
       }
     },
   )
 
-  it('keeps gusts at or above the wind speed', () => {
+  it.each(SAMPLE_WEEK_STARTS)('is 22–24°C day and night in the week of %s', (weekStart) => {
+    for (const hour of sampleWeek(weekStart)) {
+      expect(hour.tempC).toBeGreaterThanOrEqual(22)
+      expect(hour.tempC).toBeLessThanOrEqual(24)
+    }
+  })
+
+  it('keeps the wind light: 3–8 mph, gusts at or above the wind and at most 12 mph', () => {
     for (const hour of sampleWeek('2027-06-14')) {
+      expect(hour.windMph).toBeGreaterThanOrEqual(3)
+      expect(hour.windMph).toBeLessThanOrEqual(8)
       expect(hour.gustMph).toBeGreaterThanOrEqual(hour.windMph)
+      expect(hour.gustMph).toBeLessThanOrEqual(12)
     }
   })
 
   it('gives the same hour the same weather every time', () => {
     expect(sampleWeek('2027-06-14')).toEqual(sampleWeek('2027-06-14'))
   })
-})
 
-describe('diurnalFraction', () => {
-  it('is coldest at 05:00 and warmest at 15:00', () => {
-    expect(diurnalFraction(5)).toBe(0)
-    expect(diurnalFraction(15)).toBe(1)
-  })
-
-  it('warms through the morning and cools through the evening', () => {
-    expect(diurnalFraction(10)).toBeGreaterThan(diurnalFraction(7))
-    expect(diurnalFraction(21)).toBeLessThan(diurnalFraction(17))
+  it('is not robotic: temperatures wobble a little from hour to hour', () => {
+    const temps = sampleWeek('2027-06-14').map((hour) => hour.tempC)
+    expect(new Set(temps).size).toBeGreaterThan(1)
   })
 })

@@ -1,19 +1,23 @@
 // Offers the user can accept or decline: saving a routine they described, or remembering an
-// ad-hoc ("other") activity. Nothing is written here; the database changes only after a Yes
-// (actions.ts).
+// ad-hoc ("other") activity. Right after "Is this a regular thing?" a routine ("weekdays at
+// 8:15") takes the offer's activity and places (offer-context.ts). Nothing is written here; the
+// database changes only after a Yes (actions.ts).
 import {
   ROUTINE_NEEDS_DETAILS_REPLY,
   renderCustomActivityOffer,
   renderRoutineConfirmation,
   renderUnknownPlace,
 } from '@/core/answer/reply-templates'
-import { type Intent, OTHER_ACTIVITY } from '@/core/intent/schema'
+import { type Intent, OTHER_ACTIVITY, type RoutineDraft } from '@/core/intent/schema'
 import { resolvePlace } from '@/core/places/resolve-place'
 import type { KnownPlace } from '@/core/places/types'
-import { routineFromDraft } from '@/core/routines/routine-from-draft'
+import { ruleOfSchedule } from '@/core/routines/routine-change'
+import { type RoutineSpec, routineFromDraft } from '@/core/routines/routine-from-draft'
 import type { Conversation } from './conversation'
+import { customActivityId } from './custom-activity-id'
+import { pendingOffer } from './offer-context'
 import { plainReply, type ReplyDraft } from './reply-draft'
-import type { ChatActivity, PendingAction } from './types'
+import type { ChatActivity, PendingAction, RoutineOffer } from './types'
 
 /** Routines are cycling commutes unless the user named another activity. */
 const DEFAULT_ROUTINE_ACTIVITY_ID = 'cycling'
@@ -22,6 +26,8 @@ export function proposeRoutine(conversation: Conversation, intent: Intent): Repl
   if (intent.routine === null) {
     return plainReply('clarification', ROUTINE_NEEDS_DETAILS_REPLY, 'routine:needs_details')
   }
+  const offer = pendingOffer(conversation)
+  if (offer !== null) return proposeOfferedRoutine(conversation, intent.routine, offer)
   const { places, activities } = conversation.context
   const result = routineFromDraft(intent.routine, (label) => savedPlaceId(label, places))
   if (result.status === 'unknown_place') {
@@ -41,6 +47,43 @@ export function proposeRoutine(conversation: Conversation, intent: Intent): Repl
     routine,
   }
   return { ...plainReply('confirm_routine', text, 'confirm_routine'), action }
+}
+
+/** "weekdays at 8:15" after the offer: its days and time, the offer's activity and places. */
+function proposeOfferedRoutine(
+  conversation: Conversation,
+  draft: RoutineDraft,
+  offer: RoutineOffer,
+): ReplyDraft {
+  const { startPlaceId, endPlaceId } = offer
+  if (startPlaceId === null) {
+    const hint = offer.placeHint ?? ROUTINE_NEEDS_DETAILS_REPLY
+    return plainReply('clarification', hint, 'routine:offer_unknown_place')
+  }
+  const durationMin = draft.durationMin ?? offer.durationMin
+  const routine: RoutineSpec = {
+    rrule: ruleOfSchedule({ days: draft.days, time: draft.time, durationMin }),
+    startPlaceId,
+    endPlaceId,
+    durationMin,
+    departTime: draft.time,
+  }
+  const { places } = conversation.context
+  const text = renderRoutineConfirmation({
+    startLabel: labelOf(startPlaceId, places),
+    endLabel: endPlaceId === null ? null : labelOf(endPlaceId, places),
+    days: draft.days,
+    departTime: draft.time,
+    activityName: offer.activityId === 'cycling' ? undefined : offer.activityName,
+  })
+  const action: PendingAction = {
+    type: 'save_routine',
+    status: 'pending',
+    activityId: offer.activityId ?? customActivityId(conversation.userId, offer.activityName),
+    routine,
+    newActivity: offer.newActivity,
+  }
+  return { ...plainReply('confirm_routine', text, 'confirm_routine:offer'), action }
 }
 
 /** Adds "Want me to remember paddleboarding…?" to an answer about an unsaved activity. */

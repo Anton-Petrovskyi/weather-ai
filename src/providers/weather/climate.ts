@@ -1,52 +1,22 @@
-// Rough climate numbers behind the mock baseline: London monthly normals (approximately the
-// Met Office 1991–2020 averages) plus per-region adjustments. Plausible, not accurate.
-import type { RegionId } from './regions'
+// The fair-weather numbers behind the mock baseline. Deliberately unrealistic: every region,
+// every hour, day and night, is the same calm, warm, dry weather, so that anything else (rain,
+// wind, cold) is an explicit event on top (a file scenario or a custom event
+// from the weather editor). See ADR-008.
 
-export interface TemperatureRange {
-  minC: number
-  maxC: number
-}
+/** The flat temperature, °C; seeded noise keeps it within 22–24°C. */
+export const FAIR_TEMP_C = 23
 
-export interface RegionClimate {
-  /** Added to London's nightly minimum (the sea keeps Brighton's nights milder). */
-  nightOffsetC: number
-  /** Added to London's daily maximum. */
-  dayOffsetC: number
-  meanWindMph: number
-  /** Ceiling for the baseline hourly rain probability; scenarios add real rain. */
-  maxBaselineRainProb: number
-}
+/** Seeded noise (±0.9°C in all): a day runs a little warmer or cooler, each hour wobbles. */
+export const DAY_TEMP_NOISE_C = 0.5
+export const HOUR_TEMP_NOISE_C = 0.4
 
-/** January..December. */
-const LONDON_MONTHLY_NORMALS: readonly TemperatureRange[] = [
-  { minC: 2.5, maxC: 8.5 },
-  { minC: 2.5, maxC: 9.0 },
-  { minC: 4.0, maxC: 12.0 },
-  { minC: 5.5, maxC: 15.0 },
-  { minC: 8.5, maxC: 18.5 },
-  { minC: 11.5, maxC: 21.5 },
-  { minC: 13.5, maxC: 24.0 },
-  { minC: 13.5, maxC: 23.5 },
-  { minC: 11.0, maxC: 20.5 },
-  { minC: 8.5, maxC: 16.0 },
-  { minC: 5.0, maxC: 11.5 },
-  { minC: 3.0, maxC: 9.0 },
-]
+/** Light breeze: wind in [MIN_WIND_MPH, MIN_WIND_MPH + WIND_RANGE_MPH]. */
+export const MIN_WIND_MPH = 3
+export const WIND_RANGE_MPH = 5
 
-/** Baseline rain stays light so a plain day never triggers alerts ("silence on a dry day"). */
-export const BASELINE_RAIN_PROB_CAP = 0.25
+/** Gusts are this multiple of the wind, plus up to GUST_FACTOR_RANGE more (8 mph → ≤ 12). */
+export const MIN_GUST_FACTOR = 1.3
+export const GUST_FACTOR_RANGE = 0.2
 
-export const REGION_CLIMATES: Readonly<Record<RegionId, RegionClimate>> = {
-  london: { nightOffsetC: 0, dayOffsetC: 0, meanWindMph: 8, maxBaselineRainProb: 0.18 },
-  brighton: { nightOffsetC: 1.5, dayOffsetC: -1, meanWindMph: 11, maxBaselineRainProb: 0.18 },
-  manchester: { nightOffsetC: -1, dayOffsetC: -1, meanWindMph: 9, maxBaselineRainProb: 0.25 },
-  edinburgh: { nightOffsetC: -3, dayOffsetC: -3, meanWindMph: 12, maxBaselineRainProb: 0.22 },
-}
-
-/** Typical daily min/max for a region in a month (1 = January). */
-export function monthlyNormal(regionId: RegionId, month: number): TemperatureRange {
-  const london = LONDON_MONTHLY_NORMALS[month - 1]
-  if (london === undefined) throw new Error(`Invalid month: ${month}`)
-  const climate = REGION_CLIMATES[regionId]
-  return { minC: london.minC + climate.nightOffsetC, maxC: london.maxC + climate.dayOffsetC }
-}
+/** Never more than a slight chance of rain, and never any amount. */
+export const MAX_BASELINE_RAIN_PROB = 0.05

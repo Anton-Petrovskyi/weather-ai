@@ -1,11 +1,11 @@
 {
   "id": "flip-flop",
-  "description": "Forecast flips before Sam's 17:45 ride home on Wednesday 16 June (each issue overlays 17:00-19:00, covering the ride hours): 15:30 rain 0.7, 16:00 dry 0.15, 16:30 rain 0.65, 16:45 dry 0.2, 17:00 rain 0.7. With 15-min engine ticks: at 15:30 the ride is 135 min away, past the 120 min max lead, so the warning goes out at 15:45; all-clear at 16:00; the one allowed update ('rain is back') at 16:30; then silence: the 16:45 drop finds the all-clear already sent, the 17:00 return finds the update limit reached, and from 17:30 it is under the 20 min min lead.",
+  "description": "Forecast flips before Sam's 17:00-19:00 ride home on Wednesday 16 June (each issue overlays 17:00-19:00, exactly the ride): 16:00 rain 0.7, 16:15 dry 0.15, 16:30 rain 0.65, 16:45 dry 0.2, 17:00 rain 0.7. With 15-min engine ticks and a 20-60 min lead window: the ride is 60 min away at 16:00, so the warning goes out at 16:00; all-clear at 16:15; the one allowed update ('rain is back') at 16:30; then silence: at 16:45 the ride is under the 20 min min lead (and the all-clear was already sent), and at 17:00 the ride has started. The scenario stays locked on the calendar: its changing forecast is the point.",
   "regionId": "london",
   "overlays": [],
   "versions": [
     {
-      "issuedAt": "2027-06-16T15:30",
+      "issuedAt": "2027-06-16T16:00",
       "overlays": [
         {
           "from": "2027-06-16T17:00",
@@ -18,7 +18,7 @@
       ]
     },
     {
-      "issuedAt": "2027-06-16T16:00",
+      "issuedAt": "2027-06-16T16:15",
       "overlays": [
         {
           "from": "2027-06-16T17:00",

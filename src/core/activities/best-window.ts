@@ -7,7 +7,7 @@ import { assessHours, assessWindow } from './assessment'
 import { hourViolations } from './conditions'
 import { isRainyHour } from './rain'
 import { beyondForecastResult, type ScoreContext, scoreContext, scoreWindow } from './results'
-import { hoursInWindow, spanOfHours } from './scoring-helpers'
+import { hoursInWindow, runsOf, spanOfHours } from './scoring-helpers'
 import type { Thresholds } from './thresholds'
 import type { ScoreInput, ScoreResult } from './types'
 import { sortReasons } from './verdict'
@@ -39,13 +39,8 @@ export function longestGoodRun(
   hours: readonly ForecastHour[],
   thresholds: Thresholds,
 ): ForecastHour[] {
-  let bestRun: ForecastHour[] = []
-  let currentRun: ForecastHour[] = []
-  for (const hour of hours) {
-    currentRun = isGoodHour(hour, thresholds) ? [...currentRun, hour] : []
-    if (currentRun.length > bestRun.length) bestRun = currentRun
-  }
-  return bestRun
+  const goodRuns = runsOf(hours, (hour) => isGoodHour(hour, thresholds))
+  return goodRuns.reduce((longest, run) => (run.length > longest.length ? run : longest), [])
 }
 
 /** Judged on the best run itself: that is what the user is advised to do. */

@@ -1,0 +1,12 @@
+{
+  "id": "thu-rain-on-ride-home",
+  "description": "Thursday 17 June in London: rain over Sam's 17:00-19:00 ride home (rain chance 85%, 2.5 mm/h, wind 14 mph, gusts 26 mph). The warning goes out at the 16:00 tick. Reset turns it into an editable event: delete it or move it away in the calendar and the save ticks at once, so the all-clear follows straight away.",
+  "regionId": "london",
+  "overlays": [
+    {
+      "from": "2027-06-17T17:00",
+      "to": "2027-06-17T19:00",
+      "set": { "rainProb": 0.85, "rainMm": 2.5, "windMph": 14, "gustMph": 26 }
+    }
+  ]
+}

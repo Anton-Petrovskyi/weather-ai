@@ -1,0 +1,12 @@
+{
+  "id": "mon-cloudy-cool",
+  "description": "Monday 14 June in London clouds over from 11:00 to 16:00: 17°C, rain chance 20%. A calm example for the calendar: no rain risk near the warn level, so nothing is sent while the demo starts on Monday morning. Reset turns it into an editable event.",
+  "regionId": "london",
+  "overlays": [
+    {
+      "from": "2027-06-14T11:00",
+      "to": "2027-06-14T16:00",
+      "set": { "tempC": 17, "rainProb": 0.2, "rainMm": 0 }
+    }
+  ]
+}

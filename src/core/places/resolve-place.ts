@@ -2,6 +2,7 @@
 // the user's known places. Pure: the places and the postcode map are passed in. Ambiguous
 // references come back with candidates so the chat can ask "Which beach did you mean?"; only
 // places tagged for the activity are offered (no city centres for the beach).
+import { parsePostcode } from './postcode'
 import type { KnownPlace, PostcodeMap } from './types'
 
 /**
@@ -15,8 +16,8 @@ const GENERIC_DESTINATION_WORDS = ['beach', 'seaside', 'coast', 'sea']
 /** The tag the generic destination words above stand for. */
 const GENERIC_DESTINATION_TAG = 'beach'
 
-/** Outward code, optionally followed by the inward code: "SW4", "BN1 2AB", "ec2a1nt". */
-const UK_POSTCODE = /^([a-z]{1,2}\d[a-z\d]?)(?: ?\d[a-z]{2})?$/
+/** "the gym" and "my gym" name the place the user saved as "Gym". */
+const LEADING_ARTICLE = /^(?:the|my) /
 
 export type PlaceMatch = 'default' | 'label' | 'alias' | 'postcode' | 'label_start'
 
@@ -37,7 +38,7 @@ export interface PlaceQuery {
 export function resolvePlace(query: PlaceQuery): PlaceResolution {
   const ref = normalisePlaceText(query.placeRef ?? '')
   if (ref === '') return defaultPlace(query)
-  const exact = exactMatch(ref, query.places)
+  const exact = exactMatch(ref, query.places) ?? exactMatchWithoutArticle(ref, query.places)
   if (exact !== null) return exact
   if (isGenericDestination(ref)) {
     return destinationChoice(query.places, GENERIC_DESTINATION_TAG, 'generic_place')
@@ -88,6 +89,16 @@ function exactMatch(ref: string, places: readonly KnownPlace[]): PlaceResolution
   return null
 }
 
+/** Tried after the words as said, so an alias like "my place" still wins. */
+function exactMatchWithoutArticle(
+  ref: string,
+  places: readonly KnownPlace[],
+): PlaceResolution | null {
+  const withoutArticle = ref.replace(LEADING_ARTICLE, '')
+  if (withoutArticle === ref) return null
+  return exactMatch(withoutArticle, places)
+}
+
 function isGenericDestination(text: string): boolean {
   const withoutArticle = normalisePlaceText(text).replace(/^the /, '')
   return GENERIC_DESTINATION_WORDS.includes(withoutArticle)
@@ -98,7 +109,7 @@ function isGenericDestination(text: string): boolean {
  * "postcode:SW4" (not a db row: check matchedBy before saving it anywhere).
  */
 function postcodeMatch(ref: string, query: PlaceQuery): PlaceResolution | null {
-  const outwardCode = UK_POSTCODE.exec(ref)?.[1]?.toUpperCase()
+  const outwardCode = parsePostcode(ref)?.outwardCode
   if (outwardCode === undefined) return null
   const location = query.postcodes[outwardCode]
   if (location === undefined) return unknownPlace(query)
@@ -108,7 +119,9 @@ function postcodeMatch(ref: string, query: PlaceQuery): PlaceResolution | null {
     aliases: [],
     tags: [],
     kind: 'public',
-    ...location,
+    lat: location.lat,
+    lon: location.lon,
+    regionId: location.regionId,
   }
   return { status: 'resolved', place, matchedBy: 'postcode' }
 }

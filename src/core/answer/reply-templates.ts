@@ -15,6 +15,9 @@ export const ACTIVITY_CLARIFICATION_REPLY = 'Which activity is that for?'
 export const ROUTINE_NEEDS_DETAILS_REPLY =
   'Tell me where from, which days and what time, e.g. "I cycle home from work weekdays at 17:45".'
 
+export const PLACE_NEEDS_DETAILS_REPLY =
+  'Tell me what to call the place and its postcode, e.g. "my gym is at SE1".'
+
 export const ROUTINE_SAVED_REPLY =
   "Saved. I'll keep an eye on the weather for that ride and message you only if it matters."
 
@@ -48,7 +51,16 @@ export function renderAssumedPlace(placeLabel: string): string {
 }
 
 export function renderUnknownPlace(placeRef: string): string {
-  return `I don't know where "${placeRef}" is yet — try one of your saved places or a postcode.`
+  return `I don't know where "${placeRef}" is yet — try one of your saved places or a postcode, or tell me "my gym is at SE1".`
+}
+
+/** 'Save "Gym" at SW4 0AA (Clapham)?' */
+export function renderPlaceConfirmation(label: string, postcode: string, area: string): string {
+  return `Save "${label}" at ${postcode} (${area})?`
+}
+
+export function renderPlaceSaved(label: string): string {
+  return `Saved "${label}". Ask about the weather there, or use it in a routine.`
 }
 
 export interface RoutineConfirmationInput {
@@ -57,14 +69,20 @@ export interface RoutineConfirmationInput {
   days: readonly Weekday[]
   /** "HH:mm". */
   departTime: string
+  /** What the routine is, for anything but a ride: "school pickup" (then one place is "at"). */
+  activityName?: string
 }
 
 /** "Save your ride Shoreditch → Clapham, Mon–Fri at 17:45? I'll message you only if …" */
 export function renderRoutineConfirmation(input: RoutineConfirmationInput): string {
+  const noun = input.activityName ?? 'ride'
+  const onePlace = input.activityName === undefined ? 'from' : 'at'
   const route =
-    input.endLabel === null ? `from ${input.startLabel}` : `${input.startLabel} → ${input.endLabel}`
+    input.endLabel === null
+      ? `${onePlace} ${input.startLabel}`
+      : `${input.startLabel} → ${input.endLabel}`
   const schedule = `${describeDays(input.days)} at ${input.departTime}`
-  return `Save your ride ${route}, ${schedule}? I'll message you only if the weather's worth knowing about.`
+  return `Save your ${noun} ${route}, ${schedule}? I'll message you only if the weather's worth knowing about.`
 }
 
 /** "every day", "Mon–Fri", "Mon, Wed". */

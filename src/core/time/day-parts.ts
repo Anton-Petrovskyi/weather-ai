@@ -34,6 +34,14 @@ const DAY_PART_PATTERNS: ReadonlyArray<readonly [DayPart, RegExp]> = [
 
 export const WEEKEND_PATTERN = /\b(?:this |the )?weekend\b/
 
+/** Words that place a time today for sure; a bare "morning" or "at 9" does not. */
+const NAMES_TODAY_PATTERN = /\b(?:this (?:morning|afternoon|evening)|tonight|today)\b/
+
+/** "this morning at 9", "tonight at 7", "today at 09:00": the user means today's, not the next. */
+export function namesToday(text: string): boolean {
+  return NAMES_TODAY_PATTERN.test(text)
+}
+
 export interface DayPartMatch {
   dayPart: DayPart | null
   /** The text with the day-part words removed, for the date parser. */

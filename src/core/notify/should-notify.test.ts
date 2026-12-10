@@ -1,5 +1,6 @@
 // Specs for shouldNotify, told through Sam's ride home: Tue 2027-06-15, sets off 17:45 London
-// time, the engine ticks at 16:30 with a forecast issued at 15:00 (all defaults below).
+// time, the engine ticks at 17:00 (45 min ahead) with a forecast issued at 15:00 (all defaults
+// below).
 import { DateTime } from 'luxon'
 import { describe, expect, it } from 'vitest'
 import type { ScoreResult } from '../activities/types'
@@ -11,12 +12,13 @@ import {
   type NotifyHistory,
   type NotifyPrefs,
   type SentNotification,
+  type SkipCode,
   shouldNotify,
   type Watch,
 } from './should-notify'
 
 const RIDE_HOME = '2027-06-15T17:45:00+01:00'
-const TICK = '2027-06-15T16:30:00+01:00'
+const TICK = '2027-06-15T17:00:00+01:00'
 const FORECAST_ISSUED = '2027-06-15T15:00:00+01:00'
 const RAIN_AT_1730 = '2027-06-15T17:30:00+01:00'
 
@@ -100,8 +102,9 @@ function decide(scenario: Scenario = {}): NotifyDecision {
   )
 }
 
-function expectSkip(decision: NotifyDecision, failedRule: string): void {
+function expectSkip(decision: NotifyDecision, failedRule: string, code?: SkipCode): void {
   expect(decision).toMatchObject({ action: 'skip', failedRule })
+  if (code !== undefined) expect(decision).toMatchObject({ code })
 }
 
 function expectSend(decision: NotifyDecision, kind: NotificationKind): void {
@@ -124,7 +127,7 @@ describe('shouldNotify', () => {
     })
 
     it('stays silent at 0.59', () => {
-      expectSkip(decide({ latest: aLatestScore({ risk: 0.59 }) }), 'material')
+      expectSkip(decide({ latest: aLatestScore({ risk: 0.59 }) }), 'material', 'below_warn_level')
     })
 
     it("respects a raised warn level: 0.7 doesn't warn when the user set 0.8", () => {
@@ -137,7 +140,11 @@ describe('shouldNotify', () => {
 
     it('does not warn twice when the engine ticks again with the same forecast', () => {
       const history = aHistory([aSent('warn', 0.7)])
-      expectSkip(decide({ latest: aLatestScore({ risk: 0.7 }), history }), 'new')
+      expectSkip(
+        decide({ latest: aLatestScore({ risk: 0.7 }), history }),
+        'new',
+        'no_material_change',
+      )
     })
   })
 
@@ -154,7 +161,11 @@ describe('shouldNotify', () => {
     })
 
     it('stays silent at 0.3 (inside the hysteresis band)', () => {
-      expectSkip(decide({ latest: aLatestScore({ risk: 0.3 }), history: warned }), 'material')
+      expectSkip(
+        decide({ latest: aLatestScore({ risk: 0.3 }), history: warned }),
+        'material',
+        'in_hysteresis_band',
+      )
     })
 
     it('never sends an all-clear without a warning first', () => {
@@ -163,7 +174,11 @@ describe('shouldNotify', () => {
 
     it('does not send a second all-clear', () => {
       const history = aHistory([aSent('warn', 0.7), aSent('all_clear', 0.1)])
-      expectSkip(decide({ latest: aLatestScore({ risk: 0.1 }), history }), 'material')
+      expectSkip(
+        decide({ latest: aLatestScore({ risk: 0.1 }), history }),
+        'material',
+        'all_clear_sent',
+      )
     })
 
     it('is sent even when the daily cap of warnings is reached (it corrects a warning)', () => {
@@ -172,9 +187,9 @@ describe('shouldNotify', () => {
     })
 
     it('still waits out quiet hours', () => {
-      const prefs = somePrefs({ quietHours: { start: '16:00', end: '17:00' } })
+      const prefs = somePrefs({ quietHours: { start: '16:30', end: '17:30' } })
       const decision = decide({ latest: aLatestScore({ risk: 0.1 }), history: warned, prefs })
-      expectSkip(decision, 'allowed')
+      expectSkip(decision, 'allowed', 'quiet_hours')
     })
   })
 
@@ -201,7 +216,7 @@ describe('shouldNotify', () => {
 
     it('stays silent when the rain start moves by only 15 min and risk barely changes', () => {
       const latest = aLatestScore({ risk: 0.75, rainStartsAt: '2027-06-15T17:15:00+01:00' })
-      expectSkip(decide({ latest, history: warned }), 'new')
+      expectSkip(decide({ latest, history: warned }), 'new', 'no_material_change')
     })
 
     it('stays silent on a second change once the one update is used', () => {
@@ -210,28 +225,28 @@ describe('shouldNotify', () => {
         aSent('update', 0.7, '2027-06-15T16:45:00+01:00'),
       ])
       const latest = aLatestScore({ risk: 0.95, rainStartsAt: '2027-06-15T18:00:00+01:00' })
-      expectSkip(decide({ latest, history }), 'new')
+      expectSkip(decide({ latest, history }), 'new', 'update_limit')
     })
   })
 
   describe('relevant', () => {
     it('skips a paused watch', () => {
-      expectSkip(decide({ watch: aWatch({ active: false }) }), 'relevant')
+      expectSkip(decide({ watch: aWatch({ active: false }) }), 'relevant', 'inactive')
     })
 
     it('skips an occurrence that has already started', () => {
-      expectSkip(decide({ now: '2027-06-15T17:50:00+01:00' }), 'relevant')
+      expectSkip(decide({ now: '2027-06-15T17:50:00+01:00' }), 'relevant', 'started')
     })
 
     it('skips a stale forecast (181 min old) but accepts one at the 180 min limit', () => {
-      const stale = aLatestScore({ forecastIssuedAt: '2027-06-15T13:29:00+01:00' })
-      const borderline = aLatestScore({ forecastIssuedAt: '2027-06-15T13:30:00+01:00' })
-      expectSkip(decide({ latest: stale }), 'relevant')
+      const stale = aLatestScore({ forecastIssuedAt: '2027-06-15T13:59:00+01:00' })
+      const borderline = aLatestScore({ forecastIssuedAt: '2027-06-15T14:00:00+01:00' })
+      expectSkip(decide({ latest: stale }), 'relevant', 'stale_forecast')
       expectSend(decide({ latest: borderline }), 'warn')
     })
 
     it('never alerts proactively from daily forecast data', () => {
-      expectSkip(decide({ latest: aLatestScore({ horizon: 'daily' }) }), 'relevant')
+      expectSkip(decide({ latest: aLatestScore({ horizon: 'daily' }) }), 'relevant', 'not_hourly')
     })
   })
 
@@ -239,8 +254,8 @@ describe('shouldNotify', () => {
     it.each([
       { leadMinutes: 19, expected: 'skip' },
       { leadMinutes: 20, expected: 'send' },
-      { leadMinutes: 120, expected: 'send' },
-      { leadMinutes: 121, expected: 'skip' },
+      { leadMinutes: 60, expected: 'send' },
+      { leadMinutes: 61, expected: 'skip' },
     ])('$expected with $leadMinutes min to go', ({ leadMinutes, expected }) => {
       const decision = decide({ now: minutesBeforeRide(leadMinutes) })
       expect(decision.action).toBe(expected)
@@ -250,8 +265,8 @@ describe('shouldNotify', () => {
 
   describe('allowed', () => {
     it('stays silent during quiet hours', () => {
-      const prefs = somePrefs({ quietHours: { start: '16:00', end: '17:00' } })
-      expectSkip(decide({ prefs }), 'allowed')
+      const prefs = somePrefs({ quietHours: { start: '16:30', end: '17:30' } })
+      expectSkip(decide({ prefs }), 'allowed', 'quiet_hours')
     })
 
     it('honours quiet hours that wrap past midnight (22:00–07:00)', () => {
@@ -282,7 +297,7 @@ describe('shouldNotify', () => {
         watch: aWatch({ routineId: 'gym-run' }),
         history: twoOtherRoutinesWarned,
       })
-      expectSkip(decision, 'allowed')
+      expectSkip(decision, 'allowed', 'daily_cap')
     })
 
     it('still warns a second routine when only one warning went out today', () => {
@@ -305,7 +320,7 @@ describe('shouldNotify', () => {
 
   it('reports whole minutes in the skip reason', () => {
     const decision = decide({ now: minutesBeforeRide(10.4) })
-    expect(decision).toMatchObject({ reason: 'too late: 10 min to go (min 20)' })
+    expect(decision).toMatchObject({ code: 'too_late', reason: 'too late: 10 min to go (min 20)' })
   })
 
   it('rejects an invalid timestamp instead of silently passing the rules', () => {
@@ -314,11 +329,11 @@ describe('shouldNotify', () => {
 
   describe('flip-flop story: risk 0.7 → 0.15 → 0.65 → 0.2 → 0.7 over five ticks', () => {
     const story = [
-      { leadMinutes: 110, risk: 0.7, expected: 'warn' },
-      { leadMinutes: 90, risk: 0.15, expected: 'all_clear' },
-      { leadMinutes: 70, risk: 0.65, expected: 'update' },
-      { leadMinutes: 50, risk: 0.2, expected: 'silent' },
-      { leadMinutes: 30, risk: 0.7, expected: 'silent' },
+      { leadMinutes: 60, risk: 0.7, expected: 'warn' },
+      { leadMinutes: 50, risk: 0.15, expected: 'all_clear' },
+      { leadMinutes: 40, risk: 0.65, expected: 'update' },
+      { leadMinutes: 30, risk: 0.2, expected: 'silent' },
+      { leadMinutes: 25, risk: 0.7, expected: 'silent' },
     ] as const
 
     /** Runs the ticks in order, feeding every sent notification back into the history. */

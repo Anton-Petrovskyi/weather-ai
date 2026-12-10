@@ -53,6 +53,28 @@ export function keepHoursOrAll(
   return kept.length > 0 ? kept : [...hours]
 }
 
+/**
+ * Runs of consecutive hours that pass `isInRun`, in forecast order: the good spells for the best
+ * window, the wet spells around a best time.
+ */
+export function runsOf(
+  hours: readonly ForecastHour[],
+  isInRun: (hour: ForecastHour) => boolean,
+): ForecastHour[][] {
+  const runs: ForecastHour[][] = []
+  let currentRun: ForecastHour[] = []
+  for (const hour of hours) {
+    if (isInRun(hour)) {
+      currentRun = [...currentRun, hour]
+      continue
+    }
+    if (currentRun.length > 0) runs.push(currentRun)
+    currentRun = []
+  }
+  if (currentRun.length > 0) runs.push(currentRun)
+  return runs
+}
+
 /** From the first hour's start to the last hour's end. Expects at least one hour. */
 export function spanOfHours(hours: readonly ForecastHour[]): TimeSpan {
   const startMillis = Math.min(...hours.map((hour) => toMillis(hour.time)))

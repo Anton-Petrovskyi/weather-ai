@@ -19,6 +19,7 @@ import type {
   NotifyHistory,
   NotifyPrefs,
   NotifyRule,
+  RuleSkip,
   Watch,
 } from './types'
 
@@ -37,7 +38,7 @@ export function shouldNotify(
   const notRelevant = whyNotRelevant(context)
   if (notRelevant) return skip('relevant', notRelevant)
   const candidate = pickCandidateKind(context)
-  if ('skipReason' in candidate) return skip('material', candidate.skipReason)
+  if ('skip' in candidate) return skip('material', candidate.skip)
   const notNew = whyNotNew(context, candidate.kind)
   if (notNew) return skip('new', notNew)
   const notActionable = whyNotActionable(context)
@@ -47,8 +48,8 @@ export function shouldNotify(
   return send(watch, candidate.kind, latest.score.risk)
 }
 
-function skip(failedRule: NotifyRule, reason: string): NotifyDecision {
-  return { action: 'skip', failedRule, reason }
+function skip(failedRule: NotifyRule, why: RuleSkip): NotifyDecision {
+  return { action: 'skip', failedRule, code: why.code, reason: why.reason }
 }
 
 function send(watch: Watch, kind: NotificationKind, risk: number): NotifyDecision {

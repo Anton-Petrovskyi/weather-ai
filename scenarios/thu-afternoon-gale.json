@@ -1,0 +1,12 @@
+{
+  "id": "thu-afternoon-gale",
+  "description": "Thursday 17 June in London: a squally gale from 13:00 to 16:00 (wind 30 mph, gusts 50 mph, rain chance 65%, 1 mm/h). It hits Sam's 14:00 swim, so the swim gets a warning at 13:00. Proactive warnings are rain-based, so the squalls are what trigger it; the wind shows in the chat answer and the calendar. The ride home later is covered by its own default event (thu-rain-on-ride-home): the two warnings are exactly the daily cap. Reset turns it into an editable event.",
+  "regionId": "london",
+  "overlays": [
+    {
+      "from": "2027-06-17T13:00",
+      "to": "2027-06-17T16:00",
+      "set": { "rainProb": 0.65, "rainMm": 1, "windMph": 30, "gustMph": 50 }
+    }
+  ]
+}

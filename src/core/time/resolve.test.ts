@@ -195,9 +195,52 @@ describe('resolveTimeRef', () => {
       expect(resolved?.window.start).toBe(londonIso('2026-12-10T09:00'))
     })
 
-    it('moves "this morning at 9" asked at 10:00 to 09:00 tomorrow, never to 21:00', () => {
+    it('reads "this morning at 9" asked at 10:00 as the rest of this morning, never 21:00', () => {
       const resolved = resolveTimeRef('this morning at 9', THURSDAY_10AM)
-      expect(resolved?.window.start).toBe(londonIso('2026-12-11T09:00'))
+      expect(resolved?.window).toEqual(windowOf('2026-12-10T10:00', '2026-12-10T12:00'))
+      expect(resolved?.label).toBe('the rest of this morning (09:00 has passed)')
+      expect(resolved?.granularity).toBe('part_of_day')
+    })
+
+    it('moves "this morning at 9" asked at 15:00 to 09:00 tomorrow: the morning is over', () => {
+      const resolved = resolveAt('this morning at 9', '2026-12-10T15:00')
+      expect(resolved?.window).toEqual(windowOf('2026-12-11T09:00', '2026-12-11T10:00'))
+      expect(resolved?.label).toBe('tomorrow at 09:00 (this morning has passed)')
+    })
+
+    it('reads "today at 9" asked at 10:00 as 21:00: a bare hour that is still ahead as pm', () => {
+      const resolved = resolveTimeRef('today at 9', THURSDAY_10AM)
+      expect(resolved?.window).toEqual(windowOf('2026-12-10T21:00', '2026-12-10T22:00'))
+      expect(resolved?.label).toBe('today at 21:00')
+    })
+
+    it('reads "today at 09:00" asked at 10:00 as the rest of today', () => {
+      const resolved = resolveTimeRef('today at 09:00', THURSDAY_10AM)
+      expect(resolved?.window).toEqual(windowOf('2026-12-10T10:00', '2026-12-10T22:00'))
+      expect(resolved?.label).toBe('the rest of today (09:00 has passed)')
+      expect(resolved?.granularity).toBe('day')
+    })
+
+    it('keeps a bare "at 9" asked at 10:00 as the next one: 21:00 today', () => {
+      const resolved = resolveTimeRef('at 9', THURSDAY_10AM)
+      expect(resolved?.window.start).toBe(londonIso('2026-12-10T21:00'))
+      expect(resolved?.label).toBe('today at 21:00')
+    })
+
+    it('reads "this evening at 7" asked at 20:00 as the rest of this evening', () => {
+      const resolved = resolveAt('this evening at 7', '2026-12-10T20:00')
+      expect(resolved?.window).toEqual(windowOf('2026-12-10T20:00', '2026-12-10T22:00'))
+      expect(resolved?.label).toBe('the rest of this evening (19:00 has passed)')
+    })
+
+    it('moves "tonight at 9" asked at 23:30 to tomorrow at 21:00: tonight is over', () => {
+      const resolved = resolveAt('tonight at 9', '2026-12-10T23:30')
+      expect(resolved?.window.start).toBe(londonIso('2026-12-11T21:00'))
+      expect(resolved?.label).toBe('tomorrow at 21:00 (tonight has passed)')
+    })
+
+    it('keeps "this evening at 7" asked at 10:00 as today at 19:00', () => {
+      expect(resolveTimeRef('this evening at 7', THURSDAY_10AM)?.label).toBe('today at 19:00')
     })
 
     it('reads "07:30" with a leading zero as 24-hour time, not 19:30', () => {

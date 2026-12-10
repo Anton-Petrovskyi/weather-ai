@@ -38,7 +38,13 @@ bun run llm:pull
 bun run llm:check
 ```
 
-Before a demo: `bun run demo:reset` (clears and reseeds the db in place, so it is safe while the server runs; simulated clock back to Monday 08:00). `bun run db:reset` deletes the db file: stop the server first.
+Before a demo: `bun run demo:reset` (clears and reseeds the db in place, so it is safe while the server runs; simulated clock back to Monday 08:00; default weather back). `bun run db:reset` deletes the db file: stop the server first.
+
+The **Demo controls** panel has the clock (+15 min, +1 h, Jump to) with the last check under it (what was sent, and why each other routine stayed quiet), then **Start from scratch**: Clear weather, Clear routines, Clear places and Reset demo. Clear weather makes every region sunny all week; Clear routines deletes every routine (active or paused) with its notifications and feedback, but keeps custom activities and warn levels; Clear places deletes your saved places but keeps home, work and any place a routine still uses (clear routines first to remove them all). Each asks first and says what it cleared. To demo from nothing: clear all three, add a place (chat or My places), a routine (chat) and a rain block in the weather editor, then move the clock. Reset demo brings the default routines, places and weather back.
+
+The **Weather editor** at the bottom of the page starts with a different kind of weather on each day of the demo week: Mon ⛅ cloudy and cool, Tue rain for the ride home (commute-rain), Wed a forecast that flips (flip-flop), Thu 💨 a squally gale over the 14:00 swim and 🌧 rain over the 17:00 ride home, Fri 🌦 showers over the 09:00 soccer, Sat 🌡 heat, Sun ⛈ thunderstorms (Brighton: a sunny Saturday, a showery Sunday). Drag to create, move or resize weather in 15-minute steps; saving applies at once and the assistant re-checks your routines. 🔒 blocks come from versioned scenarios: click their 📋 chip for the forecast versions, × removes one. The Demo panel's Clear weather makes the whole week sunny; Reset demo brings the defaults back.
+
+Notification timeline with the defaults (heads-ups come 20–60 min ahead): Mon nothing; Tue 16:00 rain warning for the ride home; Wed 16:00 warning, 16:15 all-clear, 16:30 "rain is back"; Thu 13:00 swim warning and 16:00 ride-home warning (delete or move Thursday's evening rain in the calendar and the all-clear follows at once); Fri 08:00 soccer warning. They arrive in the chat as 🔔 bubbles: rate them (👍 / 👎), tap a quick reply, or just answer ("didn't need that", "what if I leave at 16:30?").
 
 ## Useful commands
 

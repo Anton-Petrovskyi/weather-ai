@@ -1,7 +1,8 @@
 // Step 2 of a weather question: turn the Intent's words into things code can score: which
 // activity, which known place ("home", "Brighton", "SW4") and which time window ("tomorrow",
 // "at 6"). Returns what is still missing instead, so the chat can ask, or "beyond" when the
-// window is further ahead than the forecast reaches.
+// window is further ahead than the forecast reaches. Right after a notification, a follow-up
+// with no place or other activity is about that routine's trip (ground-trip.ts).
 import { genericThresholds } from '@/core/activities/generic'
 import { FORECAST_DAYS } from '@/core/answer/answer-templates'
 import { type Intent, OTHER_ACTIVITY } from '@/core/intent/schema'
@@ -10,6 +11,7 @@ import type { KnownPlace, PostcodeMap } from '@/core/places/types'
 import { localDateOf, toIsoString } from '@/core/time/local-time'
 import { type ResolvedTime, resolveTimeRef } from '@/core/time/resolve'
 import type { Conversation } from './conversation'
+import { type GroundedTrip, type TripFollowUp, tripFollowUp } from './ground-trip'
 import type { ChatActivity, PendingClarification } from './types'
 
 /**
@@ -27,6 +29,8 @@ export interface ReadyGrounding {
   placeNamed: boolean
   /** True when the user didn't pick a place after being asked and we took the first one. */
   assumedPlace: boolean
+  /** Set for a follow-up about a notification's routine: its route and length. */
+  trip: GroundedTrip | null
 }
 
 interface NeedsPlace {
@@ -72,6 +76,8 @@ export function ground(
 
 function groundIntent(scope: GroundingScope, intent: Intent): Grounding {
   const { conversation } = scope
+  const followUp = tripFollowUp(conversation, intent)
+  if (followUp !== null) return groundFollowUp(followUp, conversation)
   const activity = activityFor(intent, conversation.context.activities)
   const time = resolveTimeRef(intent.timeRef, toIsoString(conversation.now))
   if (time === null) return { status: 'needs_time' }
@@ -101,6 +107,7 @@ function groundPlace(
         time,
         placeNamed: resolution.matchedBy !== 'default',
         assumedPlace: false,
+        trip: null,
       }
     case 'ambiguous':
       return {
@@ -111,6 +118,21 @@ function groundPlace(
       }
     case 'unknown':
       return { status: 'needs_place', activity, candidates: places, unknownRef: resolution.ref }
+  }
+}
+
+/** The routine's trip, from its start place (the route goes with it, for the ride scorer). */
+function groundFollowUp(followUp: TripFollowUp, conversation: Conversation): Grounding {
+  const { activity, time, trip } = followUp
+  if (isBeyondForecast(time, conversation)) return { status: 'beyond', activity, time }
+  return {
+    status: 'ready',
+    activity,
+    place: trip.start,
+    time,
+    placeNamed: true,
+    assumedPlace: false,
+    trip,
   }
 }
 
@@ -158,5 +180,6 @@ function adHocActivity(intent: Intent): ChatActivity {
     scorer: 'generic',
     defaults: genericThresholds(intent.customConditions),
     builtIn: false,
+    keywords: [],
   }
 }

@@ -11,6 +11,7 @@ import {
   type NotifyContext,
   RAIN_START_SHIFT_MIN,
   RISK_CHANGE,
+  type RuleSkip,
   type SentNotification,
   type SkipReason,
 } from './types'
@@ -18,7 +19,7 @@ import {
 /** Binary floats: 0.7 - 0.5 is 0.19999…, which should still count as a 0.2 change. */
 const FLOAT_TOLERANCE = 1e-9
 
-export type CandidateKind = { kind: NotificationKind } | { skipReason: string }
+export type CandidateKind = { kind: NotificationKind } | { skip: RuleSkip }
 
 /** Material rule: which kind of notification the current risk calls for, if any. */
 export function pickCandidateKind(context: NotifyContext): CandidateKind {
@@ -32,18 +33,22 @@ export function pickCandidateKind(context: NotifyContext): CandidateKind {
 
 function pickFirstKind(risk: number, warnAt: number): CandidateKind {
   if (risk >= warnAt) return { kind: 'warn' }
-  return { skipReason: `risk ${risk} is below the warn level ${warnAt}` }
+  return {
+    skip: { code: 'below_warn_level', reason: `risk ${risk} is below the warn level ${warnAt}` },
+  }
 }
 
 function pickAfterWarning(risk: number, warnAt: number): CandidateKind {
   if (risk < ALL_CLEAR_BELOW) return { kind: 'all_clear' }
   if (risk >= warnAt) return { kind: 'update' }
-  return { skipReason: `risk ${risk} is in the hysteresis band [${ALL_CLEAR_BELOW}, ${warnAt})` }
+  const reason = `risk ${risk} is in the hysteresis band [${ALL_CLEAR_BELOW}, ${warnAt})`
+  return { skip: { code: 'in_hysteresis_band', reason } }
 }
 
 function pickAfterAllClear(risk: number, warnAt: number): CandidateKind {
   if (risk >= warnAt) return { kind: 'update' }
-  return { skipReason: `all-clear already sent and risk ${risk} is below the warn level` }
+  const reason = `all-clear already sent and risk ${risk} is below the warn level`
+  return { skip: { code: 'all_clear_sent', reason } }
 }
 
 /** New rule: would this notification tell the user something they haven't heard yet? */
@@ -51,19 +56,21 @@ export function whyNotNew(context: NotifyContext, kind: NotificationKind): SkipR
   const sent = context.history.forOccurrence
   if (kind === 'update') return whyUpdateIsNotNew(sent, context.latest.score)
   if (sent.some((notification) => notification.kind === kind)) {
-    return `${kind} already sent for this occurrence`
+    return { code: 'already_sent', reason: `${kind} already sent for this occurrence` }
   }
   return null
 }
 
 function whyUpdateIsNotNew(sent: readonly SentNotification[], score: ScoreResult): SkipReason {
   const updatesSent = sent.filter((notification) => notification.kind === 'update').length
-  if (updatesSent >= MAX_UPDATES_PER_OCCURRENCE) return 'update limit reached for this occurrence'
+  if (updatesSent >= MAX_UPDATES_PER_OCCURRENCE) {
+    return { code: 'update_limit', reason: 'update limit reached for this occurrence' }
+  }
   const lastSent = sent.at(-1)
   // Risk back at warn level after an all-clear is itself the news ("rain is back").
   if (!lastSent || lastSent.kind === 'all_clear') return null
   if (hasChangedMaterially(lastSent, score)) return null
-  return 'nothing changed materially since the last warning'
+  return { code: 'no_material_change', reason: 'nothing changed materially since the last warning' }
 }
 
 function hasChangedMaterially(lastWarning: SentNotification, score: ScoreResult): boolean {

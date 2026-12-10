@@ -1,13 +1,32 @@
-// Chat state for the ChatPanel: the message list, loading the history on mount, sending a
-// message and answering a Yes/No card. Talks to the server only through the server functions.
-// One request at a time, and nothing until the history has loaded: a slow history load would
-// otherwise replace the first message sent.
-import { useEffect, useState } from 'react'
-import type { ChatMessageView, ChatReply, PendingActionView } from '@/chat/types'
-import { getChatHistory, respondToAction, sendMessage } from '@/server/chat'
+// Chat state for the ChatPanel: the thread (the user's messages, the assistant's replies and the
+// delivered notifications). It polls every CHAT_POLL_MS while the tab is visible (so CLOCK=system
+// deliveries appear) and refetches after a demo action (time travel and calendar saves tick and
+// may deliver). Sending, answering a card (Yes/No, Update, Watch it on a routine offer) and
+// rating a notification update the thread at once; a routine saved or changed in the chat is
+// re-checked by the server, so the Today card, routines and last-check lines refetch too; polls that overlap them are dropped (use-write-guard.ts), so they never undo it. One
+// message at a time, and nothing until the history has loaded.
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ChatMessageView, ChatReply } from '@/chat/types'
+import type { FeedbackRating } from '@/core/intent/schema'
+import type { ActionChoice } from '@/lib/action-choices'
+import { choiceText } from '@/lib/action-labels'
+import {
+  getChatHistory,
+  rateNotification,
+  respondToAction,
+  sendMessage,
+  watchRoutineOffer,
+} from '@/server/chat'
+import { actionOf, isSameThread, ratingOf, withActionStatus, withRating } from './chat-thread'
+import { announceDemoChanged, onDemoChanged } from './demo-events'
+import type { OfferForm } from './offer-form'
+import { usePolling } from './use-polling'
+import { useWriteGuard } from './use-write-guard'
 
+export const CHAT_POLL_MS = 3000
 const SEND_FAILED = 'Sorry, that did not go through. Please try again.'
 const HISTORY_FAILED = 'Could not load the conversation.'
+const FEEDBACK_FAILED = 'Could not save your feedback. Please try again.'
 
 export interface ChatState {
   messages: ChatMessageView[]
@@ -17,7 +36,10 @@ export interface ChatState {
   canSend: boolean
   error: string | null
   send: (text: string) => Promise<void>
-  respond: (messageId: string, accept: boolean) => Promise<void>
+  respond: (messageId: string, choice: ActionChoice) => Promise<void>
+  /** Watch it on a routine offer, with the card's fields. */
+  watch: (messageId: string, form: OfferForm) => Promise<void>
+  rate: (notificationId: string, rating: FeedbackRating) => Promise<void>
 }
 
 export function useChat(): ChatState {
@@ -25,24 +47,37 @@ export function useChat(): ChatState {
   const [sending, setSending] = useState(false)
   const [historyLoaded, setHistoryLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const writes = useWriteGuard()
+  const hasLoaded = useRef(false)
   const canSend = historyLoaded && !sending
 
-  useEffect(() => {
-    getChatHistory()
-      .then(setMessages)
-      .catch(() => setError(HISTORY_FAILED))
-      .finally(() => setHistoryLoaded(true))
-  }, [])
+  const refresh = useCallback(async () => {
+    const ticket = writes.ticket()
+    try {
+      const history = await getChatHistory()
+      if (!writes.isCurrent(ticket)) return
+      setMessages((shown) => (isSameThread(shown, history) ? shown : history))
+    } catch {
+      // A failed poll is retried by the next one; only a failed first load is worth saying.
+      if (!hasLoaded.current) setError(HISTORY_FAILED)
+    } finally {
+      hasLoaded.current = true
+      setHistoryLoaded(true)
+    }
+  }, [writes])
+
+  usePolling(refresh, CHAT_POLL_MS)
+  useEffect(() => onDemoChanged(() => void refresh()), [refresh])
 
   async function send(text: string) {
     const trimmed = text.trim()
     if (trimmed === '' || !canSend) return
     setSending(true)
     setError(null)
-    setMessages((previous) => [...previous, userBubble(trimmed)])
+    setMessages((shown) => [...shown, userBubble(trimmed)])
     try {
-      const reply = await sendMessage({ data: { text: trimmed } })
-      setMessages((previous) => [...previous, assistantCard(reply)])
+      const reply = await writes.run(() => sendMessage({ data: { text: trimmed } }))
+      setMessages((shown) => [...shown, assistantCard(reply)])
     } catch {
       setError(SEND_FAILED)
     } finally {
@@ -50,18 +85,24 @@ export function useChat(): ChatState {
     }
   }
 
-  async function respond(messageId: string, accept: boolean) {
+  async function answerCard(
+    messageId: string,
+    choice: ActionChoice,
+    request: () => Promise<ChatReply>,
+  ) {
     if (!canSend) return
+    const action = actionOf(messages, messageId)
     setSending(true)
     setError(null)
     try {
-      const reply = await respondToAction({ data: { messageId, accept } })
-      const status: PendingActionView['status'] = accept ? 'accepted' : 'declined'
-      setMessages((previous) => [
-        ...markAction(previous, messageId, status),
-        userBubble(accept ? 'Yes' : 'No'),
+      const reply = await writes.run(request)
+      setMessages((shown) => [
+        ...withActionStatus(shown, messageId, STATUS_OF_CHOICE[choice]),
+        userBubble(action === null ? 'Yes' : choiceText(action, choice)),
         assistantCard(reply),
       ])
+      // A routine saved or changed was re-checked at once: Today, routines and the clock refetch.
+      if (choice !== 'decline') announceDemoChanged()
     } catch {
       setError(SEND_FAILED)
     } finally {
@@ -69,8 +110,37 @@ export function useChat(): ChatState {
     }
   }
 
-  return { messages, sending, canSend, error, send, respond }
+  function respond(messageId: string, choice: ActionChoice) {
+    return answerCard(messageId, choice, () => respondToAction({ data: { messageId, choice } }))
+  }
+
+  function watch(messageId: string, form: OfferForm) {
+    const data = { messageId, ...form }
+    return answerCard(messageId, 'accept', () => watchRoutineOffer({ data }))
+  }
+
+  async function rate(notificationId: string, rating: FeedbackRating) {
+    const previous = ratingOf(messages, notificationId)
+    setError(null)
+    setMessages((shown) => withRating(shown, notificationId, rating))
+    try {
+      const result = await writes.run(() => rateNotification({ data: { notificationId, rating } }))
+      const { notice } = result
+      if (notice !== null) setMessages((shown) => [...shown, assistantCard(notice)])
+    } catch {
+      setMessages((shown) => withRating(shown, notificationId, previous))
+      setError(FEEDBACK_FAILED)
+    }
+  }
+
+  return { messages, sending, canSend, error, send, respond, watch, rate }
 }
+
+const STATUS_OF_CHOICE = {
+  accept: 'accepted',
+  decline: 'declined',
+  alternative: 'alternative',
+} as const satisfies Record<ActionChoice, string>
 
 function userBubble(text: string): ChatMessageView {
   return { role: 'user', messageId: crypto.randomUUID(), text }
@@ -78,16 +148,4 @@ function userBubble(text: string): ChatMessageView {
 
 function assistantCard(reply: ChatReply): ChatMessageView {
   return { role: 'assistant', ...reply }
-}
-
-function markAction(
-  messages: ChatMessageView[],
-  messageId: string,
-  status: PendingActionView['status'],
-): ChatMessageView[] {
-  return messages.map((message) => {
-    if (message.role !== 'assistant' || message.messageId !== messageId) return message
-    if (message.action === null) return message
-    return { ...message, action: { ...message.action, status } }
-  })
 }

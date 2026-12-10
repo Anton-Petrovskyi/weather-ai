@@ -20,6 +20,8 @@ export interface PostcodeLocation {
   lat: number
   lon: number
   regionId: string
+  /** The neighbourhood or town the code covers ("Southwark"), shown next to the code. */
+  area: string
 }
 
 /** UK outward code (upper case, e.g. "SW4") → location. */

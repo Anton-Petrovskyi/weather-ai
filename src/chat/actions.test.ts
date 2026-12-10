@@ -7,9 +7,17 @@ import {
   renderCustomActivitySaved,
 } from '@/core/answer/reply-templates'
 import { makeIntent } from '@/core/intent/test-intents'
+import { createRoutineRepository } from '@/db/repositories/routine-repository'
 import { activities, routines, users } from '@/db/schema'
 import { customActivityId, respondToAction } from './actions'
-import { adapterReturning, type ChatWorld, createChatWorld, SAM } from './test-kit'
+import {
+  adapterReturning,
+  type ChatWorld,
+  createChatWorld,
+  neverOfferRoutineFor,
+  routinesSavedFromChat,
+  SAM,
+} from './test-kit'
 
 const RIDE_HOME_ROUTINE = makeIntent({
   kind: 'save_routine',
@@ -38,7 +46,17 @@ const PADDLEBOARDING_SATURDAY = makeIntent({
 const ALEX = 'user-alex'
 
 function answer(world: ChatWorld, messageId: string, accept: boolean, userId = SAM) {
-  return respondToAction(world.deps, { userId, messageId, accept })
+  return respondToAction(world.deps, { userId, messageId, choice: accept ? 'accept' : 'decline' })
+}
+
+/** Says the ride and answers Yes; returns the id of the routine it saved. */
+async function saveRideFromChat(world: ChatWorld): Promise<string> {
+  const before = new Set(routinesSavedFromChat(world).map((routine) => routine.id))
+  const offer = await world.say('I cycle home from work weekdays at 17:45')
+  await answer(world, offer.messageId, true)
+  const saved = routinesSavedFromChat(world).find((routine) => !before.has(routine.id))
+  if (saved === undefined) throw new Error('expected a new routine')
+  return saved.id
 }
 
 function addAlex(world: ChatWorld): void {
@@ -49,11 +67,11 @@ describe('respondToAction: routines', () => {
   it('saves the routine only after Yes', async () => {
     const world = createChatWorld(adapterReturning(RIDE_HOME_ROUTINE))
     const offer = await world.say('I cycle home from work weekdays at 17:45')
-    const result = answer(world, offer.messageId, true)
+    const result = await answer(world, offer.messageId, true)
 
     expect(result.kind).toBe('action_done')
     expect(result.text).toMatch(/^Saved/)
-    expect(world.db.select().from(routines).all()).toMatchObject([
+    expect(routinesSavedFromChat(world)).toMatchObject([
       {
         userId: SAM,
         activityId: 'cycling',
@@ -69,55 +87,89 @@ describe('respondToAction: routines', () => {
   it('saves nothing after No', async () => {
     const world = createChatWorld(adapterReturning(RIDE_HOME_ROUTINE))
     const offer = await world.say('I cycle home from work weekdays at 17:45')
-    const result = answer(world, offer.messageId, false)
+    const result = await answer(world, offer.messageId, false)
 
     expect(result.text).toBe(ACTION_DECLINED_REPLY)
-    expect(world.db.select().from(routines).all()).toEqual([])
+    expect(routinesSavedFromChat(world)).toEqual([])
     expect(world.deps.repo.getMessage(SAM, offer.messageId)?.action?.status).toBe('declined')
   })
 
   it('saves once when the same card gets Yes twice, and says there is nothing left to do', async () => {
     const world = createChatWorld(adapterReturning(RIDE_HOME_ROUTINE))
     const offer = await world.say('I cycle home from work weekdays at 17:45')
-    answer(world, offer.messageId, true)
-    const second = answer(world, offer.messageId, true)
+    await answer(world, offer.messageId, true)
+    const second = await answer(world, offer.messageId, true)
     expect(second).toMatchObject({ kind: 'action_done', text: NOTHING_TO_ANSWER_REPLY })
-    expect(world.db.select().from(routines).all()).toHaveLength(1)
+    expect(routinesSavedFromChat(world)).toHaveLength(1)
   })
 
   it("does not let another user answer Sam's card", async () => {
     const world = createChatWorld(adapterReturning(RIDE_HOME_ROUTINE))
     addAlex(world)
     const offer = await world.say('I cycle home from work weekdays at 17:45')
-    const result = answer(world, offer.messageId, true, ALEX)
+    const result = await answer(world, offer.messageId, true, ALEX)
     expect(result).toMatchObject({ kind: 'action_done', text: NOTHING_TO_ANSWER_REPLY })
-    expect(world.db.select().from(routines).all()).toEqual([])
+    expect(routinesSavedFromChat(world)).toEqual([])
     expect(world.deps.repo.getMessage(SAM, offer.messageId)?.action?.status).toBe('pending')
   })
 
-  it('answers a Yes on an unknown message without saving anything', () => {
+  it('answers a Yes on an unknown message without saving anything', async () => {
     const world = createChatWorld(adapterReturning(RIDE_HOME_ROUTINE))
-    const result = answer(world, 'no-such-message', true)
+    const result = await answer(world, 'no-such-message', true)
     expect(result).toMatchObject({ kind: 'action_done', text: NOTHING_TO_ANSWER_REPLY })
-    expect(world.db.select().from(routines).all()).toEqual([])
+    expect(routinesSavedFromChat(world)).toEqual([])
   })
 
   it('leaves the card pending when saving the routine fails (one transaction)', async () => {
     const world = createChatWorld(adapterReturning(RIDE_HOME_ROUTINE))
     const offer = await world.say('I cycle home from work weekdays at 17:45')
+    world.db.delete(routines).run()
     world.db.delete(activities).run()
-    expect(() => answer(world, offer.messageId, true)).toThrow()
+    await expect(answer(world, offer.messageId, true)).rejects.toThrow()
     expect(world.deps.repo.getMessage(SAM, offer.messageId)?.action?.status).toBe('pending')
   })
 })
 
+describe('respondToAction: saving a routine again', () => {
+  it('saves a new active routine while the same one is paused, leaving the paused one alone', async () => {
+    const world = createChatWorld(adapterReturning(RIDE_HOME_ROUTINE))
+    const panel = createRoutineRepository(world.db)
+    const pausedId = await saveRideFromChat(world)
+    panel.setRoutineActive(SAM, pausedId, false)
+
+    const newId = await saveRideFromChat(world)
+    const activeById = new Map(routinesSavedFromChat(world).map((row) => [row.id, row.active]))
+    expect(activeById).toEqual(
+      new Map([
+        [pausedId, false],
+        [newId, true],
+      ]),
+    )
+  })
+
+  it('saves it again after it was deleted', async () => {
+    const world = createChatWorld(adapterReturning(RIDE_HOME_ROUTINE))
+    const panel = createRoutineRepository(world.db)
+    panel.deleteRoutine(SAM, await saveRideFromChat(world))
+
+    const newId = await saveRideFromChat(world)
+    expect(routinesSavedFromChat(world)).toMatchObject([{ id: newId, active: true }])
+  })
+})
+
+/** Paddleboarding with the routine offer turned off, so the answer asks "remember it?". */
+function paddleboardingWorld(): ChatWorld {
+  const world = createChatWorld(adapterReturning(PADDLEBOARDING_TOMORROW, PADDLEBOARDING_SATURDAY))
+  neverOfferRoutineFor(world, 'other:paddleboarding')
+  neverOfferRoutineFor(world, 'custom:user-sam:paddleboarding')
+  return world
+}
+
 describe('respondToAction: custom activities', () => {
   it("adds the activity to Sam's own list, not the global one", async () => {
-    const world = createChatWorld(
-      adapterReturning(PADDLEBOARDING_TOMORROW, PADDLEBOARDING_SATURDAY),
-    )
+    const world = paddleboardingWorld()
     const offer = await world.say('paddleboarding tomorrow?')
-    const result = answer(world, offer.messageId, true)
+    const result = await answer(world, offer.messageId, true)
     expect(result.text).toBe(renderCustomActivitySaved('paddleboarding'))
 
     const saved = world.db
@@ -139,11 +191,9 @@ describe('respondToAction: custom activities', () => {
   })
 
   it('answers about the saved activity next time, without offering it again', async () => {
-    const world = createChatWorld(
-      adapterReturning(PADDLEBOARDING_TOMORROW, PADDLEBOARDING_SATURDAY),
-    )
+    const world = paddleboardingWorld()
     const offer = await world.say('paddleboarding tomorrow?')
-    answer(world, offer.messageId, true)
+    await answer(world, offer.messageId, true)
 
     const reply = await world.say('paddleboarding on Saturday?')
     expect(reply.kind).toBe('answer')

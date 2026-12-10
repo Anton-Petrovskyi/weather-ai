@@ -1,23 +1,45 @@
 // Chat messages: saving both sides of the conversation and reading it back. An assistant
 // message carries its reply payload (kind, hourly strip, pending action, clarification, trace)
-// so a reload restores the cards. Order is insertion order (SQLite rowid), never timestamps.
+// so a reload restores the cards; a notification message carries its title, and its rating
+// comes from the feedback table. Timestamps are simulated time (the caller passes the Clock's
+// "now"); the order is insertion order (SQLite rowid), which is the order things happened.
 import { randomUUID } from 'node:crypto'
-import { and, desc, eq, sql } from 'drizzle-orm'
-import type { ActionStatus, NewAssistantMessage, StoredMessage } from '@/chat/types'
+import { and, desc, eq, type SQL, sql } from 'drizzle-orm'
+import type {
+  ActionStatus,
+  NewAssistantMessage,
+  StoredMessage,
+  ThreadNotification,
+} from '@/chat/types'
+import type { FeedbackRating } from '@/core/intent/schema'
+import { isoFromMillis, toMillis } from '@/core/time/local-time'
 import type { Db, DbExecutor } from '../client'
-import { messages } from '../schema'
+import { feedback, messages, notifications } from '../schema'
 
 type MessageRow = typeof messages.$inferSelect
 
-const INSERTION_ORDER = sql`rowid`
+interface JoinedMessage {
+  message: MessageRow
+  rating: FeedbackRating | null
+  notificationActivityId: string | null
+}
 
-export function saveUserMessage(db: Db, userId: string, text: string): string {
+export const INSERTION_ORDER = sql`${messages}.rowid`
+
+export function saveUserMessage(db: Db, userId: string, text: string, at: string): string {
   const id = randomUUID()
-  db.insert(messages).values({ id, userId, role: 'user', text }).run()
+  db.insert(messages)
+    .values({ id, userId, role: 'user', text, createdAt: new Date(toMillis(at)) })
+    .run()
   return id
 }
 
-export function saveAssistantMessage(db: Db, userId: string, message: NewAssistantMessage): string {
+export function saveAssistantMessage(
+  db: Db,
+  userId: string,
+  message: NewAssistantMessage,
+  at: string,
+): string {
   const id = randomUUID()
   db.insert(messages)
     .values({
@@ -31,6 +53,8 @@ export function saveAssistantMessage(db: Db, userId: string, message: NewAssista
       clarificationJson: message.clarification,
       intentJson: message.intent,
       traceJson: message.trace,
+      quickRepliesJson: message.quickReplies,
+      createdAt: new Date(toMillis(at)),
     })
     .run()
   return id
@@ -38,17 +62,17 @@ export function saveAssistantMessage(db: Db, userId: string, message: NewAssista
 
 /** The last `limit` messages, oldest first. */
 export function recentMessages(db: Db, userId: string, limit: number): StoredMessage[] {
-  const newestFirst = db
-    .select()
-    .from(messages)
-    .where(eq(messages.userId, userId))
+  const newestFirst = selectMessages(db, eq(messages.userId, userId))
     .orderBy(desc(INSERTION_ORDER))
     .limit(limit)
     .all()
   return newestFirst.reverse().map(toStoredMessage)
 }
 
-/** The user's own last `limit` messages, oldest first: never the assistant's answers. */
+/**
+ * The user's own last `limit` messages, oldest first: never the assistant's answers and never a
+ * notification (both are assistant messages), so no stored text of ours reaches the LLM.
+ */
 export function recentUserMessages(db: Db, userId: string, limit: number): string[] {
   const newestFirst = db
     .select({ text: messages.text })
@@ -62,21 +86,14 @@ export function recentUserMessages(db: Db, userId: string, limit: number): strin
 
 /** The assistant's latest message, if the conversation has one. */
 export function lastAssistantMessage(db: Db, userId: string): StoredMessage | null {
-  const row = db
-    .select()
-    .from(messages)
-    .where(and(eq(messages.userId, userId), eq(messages.role, 'assistant')))
+  const row = selectMessages(db, and(eq(messages.userId, userId), eq(messages.role, 'assistant')))
     .orderBy(desc(INSERTION_ORDER))
     .get()
   return row === undefined ? null : toStoredMessage(row)
 }
 
 export function getMessage(db: Db, userId: string, messageId: string): StoredMessage | null {
-  const row = db
-    .select()
-    .from(messages)
-    .where(and(eq(messages.id, messageId), eq(messages.userId, userId)))
-    .get()
+  const row = selectMessages(db, and(eq(messages.id, messageId), eq(messages.userId, userId))).get()
   return row === undefined ? null : toStoredMessage(row)
 }
 
@@ -90,15 +107,50 @@ export function markActionStatus(db: DbExecutor, messageId: string, status: Acti
     .run()
 }
 
-function toStoredMessage(row: MessageRow): StoredMessage {
+/** Messages with what a notification message needs: its rating and its activity. */
+function selectMessages(db: Db, where: SQL | undefined) {
+  return db
+    .select({
+      message: messages,
+      rating: feedback.rating,
+      notificationActivityId: notifications.activityId,
+    })
+    .from(messages)
+    .leftJoin(notifications, eq(notifications.id, messages.notificationId))
+    .leftJoin(feedback, eq(feedback.notificationId, messages.notificationId))
+    .where(where)
+}
+
+function toStoredMessage({
+  message,
+  rating,
+  notificationActivityId,
+}: JoinedMessage): StoredMessage {
   return {
-    id: row.id,
-    role: row.role,
-    text: row.text,
-    kind: row.kind ?? null,
-    strip: row.stripJson ?? [],
-    action: row.actionJson ?? null,
-    clarification: row.clarificationJson ?? null,
-    trace: row.traceJson ?? null,
+    id: message.id,
+    role: message.role,
+    text: message.text,
+    kind: message.kind ?? null,
+    strip: message.stripJson ?? [],
+    action: message.actionJson ?? null,
+    clarification: message.clarificationJson ?? null,
+    quickReplies: message.quickRepliesJson ?? [],
+    trace: message.traceJson ?? null,
+    createdAt: isoFromMillis(message.createdAt.getTime()),
+    notification: threadNotification(message, rating, notificationActivityId),
+  }
+}
+
+function threadNotification(
+  message: MessageRow,
+  rating: FeedbackRating | null,
+  activityId: string | null,
+): ThreadNotification | null {
+  if (message.kind !== 'notification') return null
+  return {
+    notificationId: message.notificationId,
+    activityId,
+    title: message.title ?? '',
+    rating,
   }
 }

@@ -5,12 +5,15 @@
 // no unions or refinements. Cross-field rules are applied by code after parsing (normalize.ts).
 import { z } from 'zod'
 import { THRESHOLD_BOUNDS } from '../activities/thresholds'
+import { MAX_PLACE_NAME_LENGTH } from '../places/new-place'
 
 export const INTENT_KINDS = [
   'activity_check',
   'forecast',
   'save_routine',
   'save_preference',
+  'save_place',
+  'change_routine',
   'feedback',
   'unsupported',
 ] as const
@@ -42,6 +45,10 @@ function boundedNumber(bounds: { min: number; max: number }) {
   return z.number().min(bounds.min).max(bounds.max).nullable()
 }
 
+function boundedInteger(bounds: { min: number; max: number }) {
+  return z.number().int().min(bounds.min).max(bounds.max).nullable()
+}
+
 /** Thresholds for an ad-hoc ("other") activity, bounded like stored thresholds. */
 export const CustomConditionsSchema = z.object({
   maxRainProb: boundedNumber(THRESHOLD_BOUNDS.maxRainProb),
@@ -51,16 +58,57 @@ export const CustomConditionsSchema = z.object({
 })
 export type CustomConditions = z.infer<typeof CustomConditionsSchema>
 
+/** Local wall-clock time, 24h "HH:mm". */
+export const CLOCK_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
+
 /** A routine as the user described it; place labels are resolved by code. */
 export const RoutineDraftSchema = z.object({
   fromPlace: z.string().min(1),
   toPlace: z.string().min(1).nullable(),
   days: z.array(z.enum(WEEKDAYS)).min(1),
   /** Local departure time, 24h "HH:mm". */
-  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  time: z.string().regex(CLOCK_TIME_PATTERN),
   durationMin: z.number().int().min(5).max(240).nullable(),
 })
 export type RoutineDraft = z.infer<typeof RoutineDraftSchema>
+
+/** What the user wants done to one of their routines; code picks which routine. */
+export const ROUTINE_CHANGE_ACTIONS = ['stop', 'pause', 'resume', 'update'] as const
+export type RoutineChangeAction = (typeof ROUTINE_CHANGE_ACTIONS)[number]
+
+/** How far "1 hour earlier" may move a routine, and how long one may last, in minutes. */
+export const ROUTINE_CHANGE_BOUNDS = {
+  shiftMinutes: { min: -180, max: 180 },
+  durationMin: { min: 15, max: 240 },
+} as const
+
+/**
+ * "I cycle 1h earlier now", "only on Tuesdays and Fridays at 18:00", "no more soccer on
+ * Fridays", "my swim takes 1 hour now". Every field but `action` is null unless said.
+ */
+export const RoutineChangeSchema = z.object({
+  action: z.enum(ROUTINE_CHANGE_ACTIONS),
+  /** "only on …": REPLACES the routine's days. */
+  days: z.array(z.enum(WEEKDAYS)).nullable(),
+  /** "no more … on Fridays": days to take out. */
+  removeDays: z.array(z.enum(WEEKDAYS)).nullable(),
+  /** A new departure time, 24h "HH:mm". */
+  time: z.string().regex(CLOCK_TIME_PATTERN).nullable(),
+  /** Negative = earlier. */
+  shiftMinutes: boundedInteger(ROUTINE_CHANGE_BOUNDS.shiftMinutes),
+  durationMin: boundedInteger(ROUTINE_CHANGE_BOUNDS.durationMin),
+})
+export type RoutineChange = z.infer<typeof RoutineChangeSchema>
+
+/**
+ * A place the user named by postcode ("my gym is at SE1"). The postcode is free text: code
+ * normalises it and only accepts codes in the local postcode map.
+ */
+export const PlaceDraftSchema = z.object({
+  name: z.string().min(1).max(MAX_PLACE_NAME_LENGTH),
+  postcode: z.string().min(1),
+})
+export type PlaceDraft = z.infer<typeof PlaceDraftSchema>
 
 export function buildIntentSchema(allowedActivityIds: AllowedActivityIds) {
   return z.object({
@@ -74,8 +122,17 @@ export function buildIntentSchema(allowedActivityIds: AllowedActivityIds) {
     timeRef: z.string().nullable(),
     /** Only used when activity is "other". */
     customConditions: CustomConditionsSchema.nullable(),
+    /**
+     * Only used when kind is "activity_check": find the best time window ("when's best?",
+     * "what time should I pick?") instead of judging the time in timeRef.
+     */
+    bestTime: z.boolean().nullable(),
     /** Only used when kind is "save_routine". */
     routine: RoutineDraftSchema.nullable(),
+    /** Only used when kind is "save_place". */
+    place: PlaceDraftSchema.nullable(),
+    /** Only used when kind is "change_routine"; `activity` names the routine's activity. */
+    routineChange: RoutineChangeSchema.nullable(),
     /** Only used when kind is "save_preference". */
     preference: z.enum(PREFERENCES).nullable(),
     /** Only used when kind is "feedback". */

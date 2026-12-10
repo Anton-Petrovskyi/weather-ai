@@ -1,13 +1,14 @@
-// How an activity is named inside a sentence: "Good for ___", "… for ___." Built-in display
-// names ("Cycling commute", "Beach") read badly there; custom activities use the user's words.
+// How an activity is named inside a sentence: "Good for ___", "… for ___." (see
+// core/activities/activity-names.ts for the built-in sentence names).
+import { activitySentenceName } from '@/core/activities/activity-names'
 import type { ChatActivity } from './types'
 
-const BUILT_IN_SENTENCE_NAMES: Readonly<Record<string, string>> = {
-  umbrella: 'umbrella checks',
-  cycling: 'cycling',
-  beach: 'the beach',
+export function sentenceNameOf(activity: ChatActivity): string {
+  return activitySentenceName(activity.id, activity.name)
 }
 
-export function sentenceNameOf(activity: ChatActivity): string {
-  return BUILT_IN_SENTENCE_NAMES[activity.id] ?? activity.name
+/** Mid-sentence, after "their" or "for": "soccer", "school pickup", "the beach". */
+export function inlineNameOf(activity: ChatActivity): string {
+  const name = sentenceNameOf(activity)
+  return name.charAt(0).toLowerCase() + name.slice(1)
 }

@@ -5,7 +5,17 @@ import { ScenarioSchema } from './scenario-schema'
 describe('loadAllScenarios', () => {
   it('loads and validates every demo scenario', () => {
     const ids = loadAllScenarios().map((scenario) => scenario.id)
-    expect(ids).toEqual(['commute-rain', 'flip-flop', 'sunny-saturday-brighton'])
+    expect(ids).toEqual([
+      'commute-rain',
+      'flip-flop',
+      'fri-morning-showers',
+      'mon-cloudy-cool',
+      'sat-heatwave',
+      'sun-thunderstorm',
+      'sunny-saturday-brighton',
+      'thu-afternoon-gale',
+      'thu-rain-on-ride-home',
+    ])
   })
 })
 

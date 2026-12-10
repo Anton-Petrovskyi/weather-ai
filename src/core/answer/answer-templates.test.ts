@@ -73,6 +73,22 @@ describe('renderActivityAnswer', () => {
       )
     })
 
+    it('reads naturally for a time of day that has passed', () => {
+      const score = umbrella({
+        verdict: 'bad',
+        risk: 0.7,
+        reasons: ['rain_likely'],
+        numbers: { rainRisk: 0.7 },
+        times: { rainStartsAt: londonIso('2026-12-10T10:00') },
+      })
+      expect(answer(score, { timeLabel: 'the rest of this morning (09:00 has passed)' })).toBe(
+        'Take an umbrella for the rest of this morning (09:00 has passed) in Clapham: rain from 10:00, ~70% chance.',
+      )
+      expect(
+        answer(umbrella({}), { timeLabel: 'tomorrow at 09:00 (this morning has passed)' }),
+      ).toBe('No umbrella needed tomorrow at 09:00 (this morning has passed) in Clapham: dry.')
+    })
+
     it('quotes the rain risk, never the raw highest probability', () => {
       const forecast = makeForecast({
         start: '2026-12-10T10:00',

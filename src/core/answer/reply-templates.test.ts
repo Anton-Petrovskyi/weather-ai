@@ -6,6 +6,7 @@ import {
   renderCustomActivitySaved,
   renderFeedbackThanks,
   renderPlaceClarification,
+  renderPlaceConfirmation,
   renderPreferenceSaved,
   renderRoutineConfirmation,
   renderUnknownPlace,
@@ -32,6 +33,20 @@ describe('renderPlaceClarification', () => {
 describe('renderUnknownPlace', () => {
   it('quotes the place the user wrote', () => {
     expect(renderUnknownPlace('Narnia')).toContain('"Narnia"')
+  })
+
+  it('hints how to save a place by postcode', () => {
+    expect(renderUnknownPlace('the gym')).toBe(
+      'I don\'t know where "the gym" is yet — try one of your saved places or a postcode, or tell me "my gym is at SE1".',
+    )
+  })
+})
+
+describe('renderPlaceConfirmation', () => {
+  it('asks before saving, with the postcode and its area', () => {
+    expect(renderPlaceConfirmation('Gym', 'SW4 0AA', 'Clapham')).toBe(
+      'Save "Gym" at SW4 0AA (Clapham)?',
+    )
   })
 })
 

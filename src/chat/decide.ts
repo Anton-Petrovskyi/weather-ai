@@ -8,10 +8,11 @@ import { scoreRoute } from '@/core/activities/route'
 import { mergeThresholds, type Thresholds } from '@/core/activities/thresholds'
 import type { ScoreInput, ScoreResult } from '@/core/activities/types'
 import { scoreUmbrella } from '@/core/activities/umbrella'
-import { buildHourlyStrip, type StripHour } from '@/core/answer/hourly-strip'
+import { buildHourlyStrip, type StripHour, tripStripWindow } from '@/core/answer/hourly-strip'
 import type { KnownPlace } from '@/core/places/types'
 import { DEFAULT_RIDE_MIN } from '@/core/routines/routine-from-draft'
 import { localHourOf, toIsoString } from '@/core/time/local-time'
+import type { TimeSpan } from '@/core/time/types'
 import type { Forecast } from '@/core/weather/types'
 import type { Conversation } from './conversation'
 import type { ReadyGrounding } from './ground'
@@ -52,24 +53,29 @@ export async function decide(
     return decideRide(deps, conversation, grounding, thresholds)
   }
   const forecast = await forecastAt(deps, conversation, grounding.place)
+  const window = grounding.time.window
   const score = SINGLE_PLACE_SCORERS[grounding.activity.scorer]({
     activityId: grounding.activity.id,
     forecast,
-    window: grounding.time.window,
+    window,
     thresholds,
     now: toIsoString(conversation.now),
   })
-  return { score, strip: buildHourlyStrip(forecast.hours, grounding.time.window, thresholds) }
+  const stripWindow = stripWindowFor(grounding, window, conversation)
+  return { score, strip: buildHourlyStrip(forecast.hours, stripWindow, thresholds) }
 }
 
-/** A ride leaves at the start of the asked-about window and takes DEFAULT_RIDE_MIN. */
+/**
+ * A ride leaves at the start of the asked-about window and takes DEFAULT_RIDE_MIN, or, for a
+ * follow-up about a routine, goes its route and takes as long as it does.
+ */
 async function decideRide(
   deps: ChatDeps,
   conversation: Conversation,
   grounding: ReadyGrounding,
   thresholds: Thresholds,
 ): Promise<Decision> {
-  const { start, end } = rideEnds(grounding, conversation.context.places)
+  const { start, end } = grounding.trip ?? rideEnds(grounding, conversation.context.places)
   const startForecast = await forecastAt(deps, conversation, start)
   const endForecast = await forecastAt(deps, conversation, end)
   const score = scoreRoute({
@@ -77,11 +83,22 @@ async function decideRide(
     startForecast,
     endForecast,
     departAt: grounding.time.window.start,
-    durationMin: DEFAULT_RIDE_MIN,
+    durationMin: grounding.trip?.durationMin ?? DEFAULT_RIDE_MIN,
     thresholds,
     now: toIsoString(conversation.now),
   })
-  return { score, strip: buildHourlyStrip(endForecast.hours, score.window, thresholds) }
+  const stripWindow = stripWindowFor(grounding, score.window, conversation)
+  return { score, strip: buildHourlyStrip(endForecast.hours, stripWindow, thresholds) }
+}
+
+/** A routine's trip shows the hours around it, so leaving earlier or later can be read off. */
+function stripWindowFor(
+  grounding: ReadyGrounding,
+  scored: TimeSpan,
+  conversation: Conversation,
+): TimeSpan {
+  if (grounding.trip === null) return scored
+  return tripStripWindow(scored, toIsoString(conversation.now))
 }
 
 /**
@@ -105,12 +122,12 @@ function isMorning(iso: string): boolean {
   return localHourOf(iso) < NOON_HOUR
 }
 
-function thresholdsFor(activity: ChatActivity, conversation: Conversation): Thresholds {
+export function thresholdsFor(activity: ChatActivity, conversation: Conversation): Thresholds {
   const overrides = conversation.context.overridesByActivity[activity.id] ?? {}
   return mergeThresholds(activity.defaults, overrides)
 }
 
-function forecastAt(
+export function forecastAt(
   deps: ChatDeps,
   conversation: Conversation,
   place: KnownPlace,

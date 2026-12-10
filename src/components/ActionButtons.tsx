@@ -1,26 +1,30 @@
-// Yes/No for a confirm or offer card. Once answered, shows what happened instead.
+// The buttons of a confirm, offer or change card: Yes/No, Save/Cancel, Update/Cancel, or
+// Delete / Pause / Keep it on "Stop watching …?". Once answered, shows what happened instead.
 import { useState } from 'react'
 import type { PendingActionView } from '@/chat/types'
+import type { ActionChoice } from '@/lib/action-choices'
+import { buttonLabels, outcomeLabel } from '@/lib/action-labels'
 
-const ANSWERED_LABELS: Record<Exclude<PendingActionView['status'], 'pending'>, string> = {
-  accepted: '✓ Saved',
-  declined: 'Not saved',
-}
+const PRIMARY_CLASS =
+  'rounded-md bg-sky-700 px-3 py-1 text-xs font-medium text-white disabled:opacity-50'
+const SECONDARY_CLASS =
+  'rounded-md border border-slate-300 px-3 py-1 text-xs text-slate-700 disabled:opacity-50'
 
 interface ActionButtonsProps {
   action: PendingActionView
-  onRespond: (accept: boolean) => Promise<void>
+  onRespond: (choice: ActionChoice) => Promise<void>
 }
 
 export function ActionButtons({ action, onRespond }: ActionButtonsProps) {
   const [busy, setBusy] = useState(false)
+  const labels = buttonLabels(action)
   if (action.status !== 'pending') {
-    return <p className="mt-2 text-xs text-slate-500">{ANSWERED_LABELS[action.status]}</p>
+    return <p className="mt-2 text-xs text-slate-500">{outcomeLabel(action)}</p>
   }
 
-  async function answer(accept: boolean) {
+  async function answer(choice: ActionChoice) {
     setBusy(true)
-    await onRespond(accept)
+    await onRespond(choice)
     setBusy(false)
   }
 
@@ -29,18 +33,28 @@ export function ActionButtons({ action, onRespond }: ActionButtonsProps) {
       <button
         type="button"
         disabled={busy}
-        onClick={() => void answer(true)}
-        className="rounded-md bg-sky-700 px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
+        onClick={() => void answer('accept')}
+        className={PRIMARY_CLASS}
       >
-        Yes
+        {labels.accept}
       </button>
+      {labels.alternative !== null && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void answer('alternative')}
+          className={SECONDARY_CLASS}
+        >
+          {labels.alternative}
+        </button>
+      )}
       <button
         type="button"
         disabled={busy}
-        onClick={() => void answer(false)}
-        className="rounded-md border border-slate-300 px-3 py-1 text-xs text-slate-700 disabled:opacity-50"
+        onClick={() => void answer('decline')}
+        className={SECONDARY_CLASS}
       >
-        No
+        {labels.decline}
       </button>
     </div>
   )

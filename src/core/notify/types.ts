@@ -79,13 +79,42 @@ export const DEFAULT_NOTIFY_PREFS: NotifyPrefs = {
   quietHours: { start: '22:00', end: '07:00' },
   dailyCap: 2,
   minLeadMin: 20,
-  maxLeadMin: 120,
+  /** An hour ahead is still actionable, and the forecast is less likely to flip again. */
+  maxLeadMin: 60,
   maxForecastAgeMin: 180,
+}
+
+/**
+ * Why a rule skipped, per rule: relevant (inactive … not_hourly), material (below_warn_level …
+ * all_clear_sent), new (already_sent … no_material_change), actionable (too_late, too_early),
+ * allowed (quiet_hours, daily_cap). Lets callers explain a skip (explain-effect.ts) without
+ * parsing the reason text.
+ */
+export type SkipCode =
+  | 'inactive'
+  | 'started'
+  | 'stale_forecast'
+  | 'not_hourly'
+  | 'below_warn_level'
+  | 'in_hysteresis_band'
+  | 'all_clear_sent'
+  | 'already_sent'
+  | 'update_limit'
+  | 'no_material_change'
+  | 'too_late'
+  | 'too_early'
+  | 'quiet_hours'
+  | 'daily_cap'
+
+/** A rule's skip: its code and a short human-readable reason (for the debug trace). */
+export interface RuleSkip {
+  code: SkipCode
+  reason: string
 }
 
 export type NotifyDecision =
   | { action: 'send'; kind: NotificationKind; dedupKey: string; reason: string }
-  | { action: 'skip'; failedRule: NotifyRule; reason: string }
+  | { action: 'skip'; failedRule: NotifyRule; code: SkipCode; reason: string }
 
 /** Everything the rules look at, with `now` already parsed into Europe/London time. */
 export interface NotifyContext {
@@ -96,5 +125,5 @@ export interface NotifyContext {
   now: DateTime
 }
 
-/** A rule's verdict: a short human-readable reason to skip, or null when the rule passes. */
-export type SkipReason = string | null
+/** A rule's verdict: why it skips, or null when the rule passes. */
+export type SkipReason = RuleSkip | null

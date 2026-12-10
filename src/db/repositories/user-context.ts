@@ -1,14 +1,14 @@
 // Loads what the chat needs to know about a user in one go: their places (plus public ones),
 // the activities they can ask about (built-ins + their own custom ones) and their threshold
-// overrides. Rows are mapped to plain chat/core types here, so no Drizzle type leaves src/db.
+// overrides, and their routines. Rows are mapped to plain chat/core types here, so no Drizzle type leaves src/db.
 import { eq, isNull, or } from 'drizzle-orm'
-import type { ChatActivity, UserContext } from '@/chat/types'
+import type { ChatActivity, ChatRoutine, UserContext } from '@/chat/types'
 import { BUILT_IN_ACTIVITIES, BUILT_IN_ACTIVITY_IDS } from '@/core/activities/built-ins'
 import { GENERIC_DEFAULTS } from '@/core/activities/generic'
 import { mergeThresholds, type ThresholdOverrides } from '@/core/activities/thresholds'
 import type { KnownPlace, PlaceKind } from '@/core/places/types'
 import type { Db } from '../client'
-import { activities, places, userActivitySettings, users } from '../schema'
+import { activities, places, routines, userActivitySettings, users } from '../schema'
 
 /** Home and work first: they are the defaults and the most likely answers. */
 const PLACE_KIND_ORDER: readonly PlaceKind[] = ['home', 'work', 'saved', 'public']
@@ -19,6 +19,38 @@ export function loadUserContext(db: Db, userId: string): UserContext {
   return {
     user: { id: user.id, name: user.name },
     places: loadPlaces(db, userId),
+    activities: [...builtInActivities(), ...loadCustomActivities(db, userId)],
+    overridesByActivity: loadOverrides(db, userId),
+    routines: loadChatRoutines(db, userId),
+  }
+}
+
+/** Active and paused alike: a paused routine can still be resumed or changed in the chat. */
+function loadChatRoutines(db: Db, userId: string): ChatRoutine[] {
+  return db
+    .select({ routine: routines, activityName: activities.name })
+    .from(routines)
+    .innerJoin(activities, eq(routines.activityId, activities.id))
+    .where(eq(routines.userId, userId))
+    .all()
+    .map(({ routine, activityName }) => ({
+      id: routine.id,
+      name: routine.name ?? activityName,
+      activityId: routine.activityId,
+      rrule: routine.rrule,
+      durationMin: routine.durationMin,
+      startPlaceId: routine.startPlaceId,
+      endPlaceId: routine.endPlaceId,
+      active: routine.active,
+    }))
+}
+
+/** Just the activities and overrides: what the engine needs per routine, without the rest. */
+export function loadActivityContext(
+  db: Db,
+  userId: string,
+): Pick<UserContext, 'activities' | 'overridesByActivity'> {
+  return {
     activities: [...builtInActivities(), ...loadCustomActivities(db, userId)],
     overridesByActivity: loadOverrides(db, userId),
   }
@@ -57,6 +89,7 @@ function builtInActivities(): ChatActivity[] {
       scorer: activity.scorer,
       defaults: activity.defaults,
       builtIn: true,
+      keywords: [],
     }
   })
 }
@@ -70,6 +103,7 @@ function loadCustomActivities(db: Db, userId: string): ChatActivity[] {
     // Stored thresholds may predate a field: fill any gap from the generic defaults.
     defaults: mergeThresholds(GENERIC_DEFAULTS, row.defaultThresholds),
     builtIn: false,
+    keywords: row.keywords,
   }))
 }
 

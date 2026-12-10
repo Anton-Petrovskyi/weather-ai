@@ -15,6 +15,8 @@ export interface ReplyDraft {
   strip: StripHour[]
   action: PendingAction | null
   clarification: PendingClarification | null
+  /** Chips that send their text as the user's next message. */
+  quickReplies: string[]
   details: TraceDetails
   rephraseUsed: boolean
   rephraseUsage: LlmUsage | null
@@ -28,6 +30,7 @@ export function plainReply(kind: ReplyKind, text: string, decision: string): Rep
     strip: [],
     action: null,
     clarification: null,
+    quickReplies: [],
     details: { decision },
     rephraseUsed: false,
     rephraseUsage: null,

@@ -57,21 +57,27 @@ function leadFor(input: ActivityAnswerInput): string {
   return `${leads[verdict]} ${input.activityName}`
 }
 
-/** "on Saturday", "over the next 12 hours", "tomorrow at 08:00". */
+/** "on Saturday", "over the next 12 hours", "for the rest of this morning", "tomorrow at 08:00". */
 function whenPhrase(timeLabel: string): string {
   if (timeLabel.startsWith('the next')) return `over ${timeLabel}`
+  if (timeLabel.startsWith('the rest of')) return `for ${timeLabel}`
   if (/^(?:mon|tues|wednes|thurs|fri|satur|sun)day\b/i.test(timeLabel)) return `on ${timeLabel}`
   return timeLabel
 }
 
 /** The most important reasons, plus the top temperature on a good day for an activity. */
 function detailsFor(score: ScoreResult): string[] {
-  const reasons = score.reasons.map((reason) => reasonPhrase(reason, score))
-  const details = reasons.filter((phrase) => phrase !== null).slice(0, MAX_DETAILS)
+  const details = reasonDetails(score)
   const maxTempC = score.numbers.maxTempC
   const showWarmth = score.verdict === 'good' && score.activityId !== UMBRELLA
   if (showWarmth && maxTempC !== undefined) details.push(`up to ${Math.round(maxTempC)}°C`)
   return details
+}
+
+/** The MAX_DETAILS most important reasons in words: "dry", "rain from 17:40, ~80% chance". */
+export function reasonDetails(score: ScoreResult): string[] {
+  const reasons = score.reasons.map((reason) => reasonPhrase(reason, score))
+  return reasons.filter((phrase) => phrase !== null).slice(0, MAX_DETAILS)
 }
 
 function reasonPhrase(reason: ReasonCode, score: ScoreResult): string | null {

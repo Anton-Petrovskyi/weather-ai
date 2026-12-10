@@ -18,19 +18,39 @@ function issueTimeMillis(version: ScenarioVersion): number {
   return parseLocalDateTime(version.issuedAt).toMillis()
 }
 
+/** The scenario's versions, earliest issue first (files may list them in any order). */
+export function versionsByIssueTime(scenario: Scenario): ScenarioVersion[] {
+  return [...(scenario.versions ?? [])].sort(
+    (first, second) => issueTimeMillis(first) - issueTimeMillis(second),
+  )
+}
+
 /** The latest version issued at or before asOf, or undefined if none was issued yet. */
 export function pickForecastVersion(
   scenario: Scenario,
   asOf: DateTime,
 ): ScenarioVersion | undefined {
-  const issued = (scenario.versions ?? []).filter(
-    (version) => issueTimeMillis(version) <= asOf.toMillis(),
-  )
-  return issued.sort((first, second) => issueTimeMillis(first) - issueTimeMillis(second)).at(-1)
+  return versionsByIssueTime(scenario)
+    .filter((version) => issueTimeMillis(version) <= asOf.toMillis())
+    .at(-1)
+}
+
+/** The first version issued after asOf: what the forecast will say next, if anything. */
+export function nextForecastVersion(
+  scenario: Scenario,
+  asOf: DateTime,
+): ScenarioVersion | undefined {
+  return versionsByIssueTime(scenario).find((version) => issueTimeMillis(version) > asOf.toMillis())
 }
 
 function scenariosFor(scenarios: readonly Scenario[], regionId: RegionId): Scenario[] {
   return scenarios.filter((scenario) => scenario.regionId === regionId)
+}
+
+/** An overlay with the scenario it comes from (the weather editor shows where a block is from). */
+export interface SourcedOverlay {
+  scenarioId: string
+  overlay: Overlay
 }
 
 /** Overlays in the order they apply: each scenario's base overlays, then its picked version. */
@@ -39,10 +59,20 @@ export function activeOverlays(
   regionId: RegionId,
   asOf: DateTime,
 ): Overlay[] {
-  return scenariosFor(scenarios, regionId).flatMap((scenario) => [
-    ...scenario.overlays,
-    ...(pickForecastVersion(scenario, asOf)?.overlays ?? []),
-  ])
+  return activeSourcedOverlays(scenarios, regionId, asOf).map((sourced) => sourced.overlay)
+}
+
+/** activeOverlays, each tagged with its scenario id. */
+export function activeSourcedOverlays(
+  scenarios: readonly Scenario[],
+  regionId: RegionId,
+  asOf: DateTime,
+): SourcedOverlay[] {
+  return scenariosFor(scenarios, regionId).flatMap((scenario) =>
+    [...scenario.overlays, ...(pickForecastVersion(scenario, asOf)?.overlays ?? [])].map(
+      (overlay) => ({ scenarioId: scenario.id, overlay }),
+    ),
+  )
 }
 
 /**
@@ -63,8 +93,14 @@ export function forecastIssuedAt(
   return toIsoString(DateTime.max(hourlyReissue, ...versionIssueTimes))
 }
 
+/**
+ * The forecast is hourly, so an overlay sets every hour it overlaps, even partly: a 17:15–17:45
+ * custom shower makes the 17:00 hour rainy. File scenarios use whole hours, where this is the
+ * same as "the hour starts inside the overlay"; custom events may use quarter hours.
+ */
 function overlayCoversHour(overlay: Overlay, hourStart: DateTime): boolean {
-  return parseLocalDateTime(overlay.from) <= hourStart && hourStart < parseLocalDateTime(overlay.to)
+  const hourEnd = hourStart.plus({ hours: 1 })
+  return parseLocalDateTime(overlay.from) < hourEnd && hourStart < parseLocalDateTime(overlay.to)
 }
 
 /**

@@ -11,6 +11,7 @@ import {
   extractDayPart,
   type HourRange,
   NAMED_DAY,
+  namesToday,
   WAKING_DAY,
   WEEKEND_PATTERN,
 } from './day-parts'
@@ -59,7 +60,11 @@ export function resolveTimeRef(timeRef: string | null, now: string): ResolvedTim
   if (parsed === null && dayPart === null) return null
 
   const day = resolveDay(text, parsed, nowLocal)
-  if (parsed?.start.isCertain('hour')) return explicitTimeWindow(parsed, day, dayPart, nowLocal)
+  if (parsed?.start.isCertain('hour')) {
+    const isTodays = namesToday(text) && (day === null || day.kind === 'today')
+    if (isTodays) return todaysClockTimeWindow(parsed, dayPart, nowLocal)
+    return explicitTimeWindow(parsed, day, dayPart, nowLocal)
+  }
   if (dayPart !== null) return dayPartWindow(dayPart, day, nowLocal)
   if (day === null) return null
   return wholeDayWindow(day, nowLocal)
@@ -147,9 +152,59 @@ function explicitTimeWindow(
 ): ResolvedTime {
   const start =
     day === null ? nextOccurrence(parsed, dayPart, now) : timeOnDay(parsed, day, dayPart)
+  return clockTimeWindow(start, day?.label ?? dayLabel(start.startOf('day'), now))
+}
+
+/** One hour from `start`, labelled "today at 18:00" (plus an optional note in brackets). */
+function clockTimeWindow(start: DateTime, dayLabelText: string, note = ''): ResolvedTime {
   const end = start.plus({ hours: EXPLICIT_TIME_WINDOW_HOURS })
-  const label = `${day?.label ?? dayLabel(start.startOf('day'), now)} at ${start.toFormat('HH:mm')}`
+  const label = `${dayLabelText} at ${start.toFormat('HH:mm')}${note}`
   return { window: spanOf(start, end), label, granularity: 'hour' }
+}
+
+/**
+ * A clock time the user placed today ("this morning at 9", "tonight at 7", "today at 09:00").
+ * Still ahead: that time. Passed while the named part of the day (or the waking day, for
+ * "today") is still under way: the rest of it, since the user asked about today. All over: the
+ * same time tomorrow. The label says which, so the answer reads naturally.
+ */
+function todaysClockTimeWindow(
+  parsed: chrono.ParsedResult,
+  dayPart: DayPart | null,
+  now: DateTime,
+): ResolvedTime {
+  const today = now.startOf('day')
+  const start = todaysSlot(parsed, dayPart, now)
+  if (start >= now.startOf('hour')) return clockTimeWindow(start, 'today')
+  const stretch = namedStretch(dayPart)
+  const passedNote = `(${start.toFormat('HH:mm')} has passed)`
+  if (atLocalHour(today, stretch.hours.endHour) > now) {
+    return {
+      window: hourRangeOn(today, stretch.hours, now),
+      label: `the rest of ${stretch.phrase} ${passedNote}`,
+      granularity: dayPart === null ? 'day' : 'part_of_day',
+    }
+  }
+  return clockTimeWindow(start.plus({ days: 1 }), 'tomorrow', ` (${stretch.phrase} has passed)`)
+}
+
+/**
+ * Today's slot for the time. A day part fixes am/pm ("this evening at 7" is 19:00); with just
+ * "today", an hour that could be either ("today at 9") is the one still ahead, if any.
+ */
+function todaysSlot(parsed: chrono.ParsedResult, dayPart: DayPart | null, now: DateTime): DateTime {
+  const today = now.startOf('day')
+  const hour = hourOnDay(parsed, dayPart)
+  const slot = atLocalHour(today, hour, minuteOf(parsed))
+  if (dayPart !== null || !isAmbiguousHour(parsed, hour)) return slot
+  const pmSlot = atLocalHour(today, hour + HOURS_TO_PM, minuteOf(parsed))
+  return slot >= now.startOf('hour') ? slot : pmSlot
+}
+
+/** The stretch of today the user named: a day part, or the waking day for a plain "today". */
+function namedStretch(dayPart: DayPart | null): { hours: HourRange; phrase: string } {
+  if (dayPart === null) return { hours: WAKING_DAY, phrase: 'today' }
+  return { hours: DAY_PARTS[dayPart], phrase: dayPartLabel(dayPart, 'today') }
 }
 
 function timeOnDay(

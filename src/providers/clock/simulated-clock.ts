@@ -1,13 +1,13 @@
 // In-memory simulated clock for tests: starts at a fixed time and only moves when told to
 // (set/advance). The server uses FileSimulatedClock, which keeps the time in a file instead.
 import { DateTime, type Duration } from 'luxon'
+import { DEMO_START_DATE, DEMO_START_TIME } from '@/lib/demo-week'
 import { CLOCK_ZONE, type Clock } from './clock'
 
 /** Demo start: Monday 14 June 2027, 08:00 London time (summer, so the beach day is believable). */
-export const DEMO_START: DateTime = DateTime.fromObject(
-  { year: 2027, month: 6, day: 14, hour: 8, minute: 0 },
-  { zone: CLOCK_ZONE },
-)
+export const DEMO_START: DateTime = DateTime.fromISO(`${DEMO_START_DATE}T${DEMO_START_TIME}`, {
+  zone: CLOCK_ZONE,
+})
 
 export class SimulatedClock implements Clock {
   private current: DateTime

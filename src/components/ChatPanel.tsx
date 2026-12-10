@@ -1,5 +1,6 @@
-// Chat panel: the conversation with the assistant. Example chips to start, the message list,
-// and the input. State and server calls live in useChat.
+// Chat panel: the conversation with the assistant, proactive notifications included (reply to
+// them like any message). Example chips to start, the message list, and the input. State,
+// polling and server calls live in useChat.
 import { ChatInput } from './ChatInput'
 import { ExampleChips } from './ExampleChips'
 import { MessageList } from './MessageList'
@@ -15,7 +16,15 @@ export function ChatPanel() {
       <h2 id="chat-heading" className="text-lg font-semibold text-slate-900">
         Chat
       </h2>
-      <MessageList messages={chat.messages} sending={chat.sending} onRespond={chat.respond} />
+      <MessageList
+        messages={chat.messages}
+        sending={chat.sending}
+        canSend={chat.canSend}
+        onRespond={chat.respond}
+        onWatch={chat.watch}
+        onRate={chat.rate}
+        onSend={chat.send}
+      />
       {chat.error !== null && (
         <p role="alert" className="mt-2 text-sm text-red-700">
           {chat.error}

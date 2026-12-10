@@ -1,59 +1,308 @@
 [
   {
     "text": "Will I need an umbrella tomorrow?",
-    "expected": { "kind": "activity_check", "activity": "umbrella" }
+    "expected": {
+      "kind": "activity_check",
+      "activity": "umbrella"
+    }
   },
-  { "text": "umbrela tmrw?", "expected": { "kind": "activity_check", "activity": "umbrella" } },
+  {
+    "text": "umbrela tmrw?",
+    "expected": {
+      "kind": "activity_check",
+      "activity": "umbrella"
+    }
+  },
   {
     "text": "is sat good for the beach",
-    "expected": { "kind": "activity_check", "activity": "beach" }
+    "expected": {
+      "kind": "activity_check",
+      "activity": "beach"
+    }
   },
-  { "text": "beach on sunday?", "expected": { "kind": "activity_check", "activity": "beach" } },
+  {
+    "text": "beach on sunday?",
+    "expected": {
+      "kind": "activity_check",
+      "activity": "beach"
+    }
+  },
   {
     "text": "Can I cycle home at 6?",
-    "expected": { "kind": "activity_check", "activity": "cycling" }
+    "expected": {
+      "kind": "activity_check",
+      "activity": "cycling"
+    }
   },
   {
     "text": "ok to ride in tomoz morning?",
-    "expected": { "kind": "activity_check", "activity": "cycling" }
+    "expected": {
+      "kind": "activity_check",
+      "activity": "cycling"
+    }
   },
   {
     "text": "this arvo any good for a jog?",
-    "expected": { "kind": "activity_check", "activity": "other" }
+    "expected": {
+      "kind": "activity_check",
+      "activity": "other"
+    }
   },
-  { "text": "bbq saturday?", "expected": { "kind": "activity_check", "activity": "other" } },
+  {
+    "text": "bbq saturday?",
+    "expected": {
+      "kind": "activity_check",
+      "activity": "other"
+    }
+  },
   {
     "text": "paddleboarding sunday morning",
-    "expected": { "kind": "activity_check", "activity": "other" }
+    "expected": {
+      "kind": "activity_check",
+      "activity": "other"
+    }
   },
   {
     "text": "Is it dry enough to walk the dog in SW4 tonight?",
-    "expected": { "kind": "activity_check", "activity": "other" }
+    "expected": {
+      "kind": "activity_check",
+      "activity": "other"
+    }
   },
   {
     "text": "umbrella tomorrow and is saturday good for the beach?",
-    "expected": { "kind": "activity_check", "activity": "umbrella" }
+    "expected": {
+      "kind": "activity_check",
+      "activity": "umbrella"
+    }
   },
   {
     "text": "What's the weather like in Manchester this afternoon?",
-    "expected": { "kind": "forecast" }
+    "expected": {
+      "kind": "forecast"
+    }
   },
-  { "text": "hows the weekend looking", "expected": { "kind": "forecast" } },
+  {
+    "text": "hows the weekend looking",
+    "expected": {
+      "kind": "forecast"
+    }
+  },
   {
     "text": "I cycle to work every weekday at 8:15, takes about 25 mins",
-    "expected": { "kind": "save_routine", "activity": "cycling" }
+    "expected": {
+      "kind": "save_routine",
+      "activity": "cycling"
+    }
   },
   {
     "text": "I ride home from work at 17:30 mon to thu",
-    "expected": { "kind": "save_routine", "activity": "cycling" }
+    "expected": {
+      "kind": "save_routine",
+      "activity": "cycling"
+    }
   },
   {
     "text": "I don't mind a bit of drizzle when I'm cycling",
-    "expected": { "kind": "save_preference" }
+    "expected": {
+      "kind": "save_preference"
+    }
   },
-  { "text": "I really hate getting rained on", "expected": { "kind": "save_preference" } },
-  { "text": "that was useful, thanks", "expected": { "kind": "feedback" } },
-  { "text": "didn't need that alert tbh", "expected": { "kind": "feedback" } },
-  { "text": "tell me a joke", "expected": { "kind": "unsupported" } },
-  { "text": "who won the match last night?", "expected": { "kind": "unsupported" } }
+  {
+    "text": "I really hate getting rained on",
+    "expected": {
+      "kind": "save_preference"
+    }
+  },
+  {
+    "text": "my gym is at SE1",
+    "expected": {
+      "kind": "save_place"
+    }
+  },
+  {
+    "text": "save SW4 0AA as mum's house",
+    "expected": {
+      "kind": "save_place"
+    }
+  },
+  {
+    "text": "that was useful, thanks",
+    "expected": {
+      "kind": "feedback"
+    }
+  },
+  {
+    "text": "didn't need that alert tbh",
+    "expected": {
+      "kind": "feedback"
+    }
+  },
+  {
+    "text": "tell me a joke",
+    "expected": {
+      "kind": "unsupported"
+    }
+  },
+  {
+    "text": "who won the match last night?",
+    "expected": {
+      "kind": "unsupported"
+    }
+  },
+  {
+    "text": "I stopped cycling to work",
+    "expected": {
+      "kind": "change_routine",
+      "activity": "cycling"
+    }
+  },
+  {
+    "text": "I cycle home an hour earlier these days",
+    "expected": {
+      "kind": "change_routine",
+      "activity": "cycling"
+    }
+  },
+  {
+    "text": "I only ride on Tuesdays and Fridays at 18:00 now",
+    "expected": {
+      "kind": "change_routine",
+      "activity": "cycling"
+    }
+  },
+  {
+    "text": "no more cycling on Fridays",
+    "expected": {
+      "kind": "change_routine",
+      "activity": "cycling"
+    }
+  },
+  {
+    "text": "my ride home takes 45 minutes now",
+    "expected": {
+      "kind": "change_routine",
+      "activity": "cycling"
+    }
+  },
+  {
+    "text": "pause my cycling alerts for now",
+    "expected": {
+      "kind": "change_routine",
+      "activity": "cycling"
+    }
+  },
+  {
+    "text": "weekdays at 8:15",
+    "recentUserMessages": ["is it good for cycling this morning?"],
+    "offeredActivity": "cycling",
+    "expected": {
+      "kind": "save_routine",
+      "activity": "cycling"
+    }
+  },
+  {
+    "text": "tuesdays and thursdays 3:15pm",
+    "recentUserMessages": ["Will I need an umbrella this afternoon?"],
+    "offeredActivity": "umbrella checks",
+    "expected": {
+      "kind": "save_routine",
+      "activity": "umbrella"
+    }
+  },
+  {
+    "text": "what if i schedule it later? waht time to pick ?",
+    "alertContext": {
+      "kind": "rain",
+      "activityName": "soccer",
+      "time": "09:00",
+      "day": "today"
+    },
+    "customActivities": [
+      {
+        "id": "custom:user-sam:soccer",
+        "name": "Soccer"
+      },
+      {
+        "id": "custom:user-sam:swimming",
+        "name": "Swimming"
+      }
+    ],
+    "expected": {
+      "kind": "activity_check",
+      "activity": "custom:user-sam:soccer",
+      "bestTime": true
+    }
+  },
+  {
+    "text": "when's best then?",
+    "alertContext": {
+      "kind": "rain",
+      "activityName": "soccer",
+      "time": "09:00",
+      "day": "today"
+    },
+    "customActivities": [
+      {
+        "id": "custom:user-sam:soccer",
+        "name": "Soccer"
+      },
+      {
+        "id": "custom:user-sam:swimming",
+        "name": "Swimming"
+      }
+    ],
+    "expected": {
+      "kind": "activity_check",
+      "activity": "custom:user-sam:soccer",
+      "bestTime": true
+    }
+  },
+  {
+    "text": "can I move it to the afternoon?",
+    "alertContext": {
+      "kind": "rain",
+      "activityName": "soccer",
+      "time": "09:00",
+      "day": "today"
+    },
+    "customActivities": [
+      {
+        "id": "custom:user-sam:soccer",
+        "name": "Soccer"
+      },
+      {
+        "id": "custom:user-sam:swimming",
+        "name": "Swimming"
+      }
+    ],
+    "expected": {
+      "kind": "activity_check",
+      "activity": "custom:user-sam:soccer"
+    }
+  },
+  {
+    "text": "best time for swimming tomorrow",
+    "alertContext": {
+      "kind": "rain",
+      "activityName": "soccer",
+      "time": "09:00",
+      "day": "today"
+    },
+    "customActivities": [
+      {
+        "id": "custom:user-sam:soccer",
+        "name": "Soccer"
+      },
+      {
+        "id": "custom:user-sam:swimming",
+        "name": "Swimming"
+      }
+    ],
+    "expected": {
+      "kind": "activity_check",
+      "activity": "custom:user-sam:swimming",
+      "bestTime": true
+    }
+  }
 ]

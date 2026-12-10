@@ -31,6 +31,28 @@ describe('normalizeIntent', () => {
     expect(normalizeIntent(intent, ALLOWED).customConditions).toBeNull()
   })
 
+  it('keeps "find the best time" only for an activity check', () => {
+    const checking = makeIntent({ kind: 'activity_check', bestTime: true })
+    const forecast = makeIntent({ kind: 'forecast', bestTime: true })
+    const judging = makeIntent({ kind: 'activity_check', bestTime: false })
+    expect(normalizeIntent(checking, ALLOWED).bestTime).toBe(true)
+    expect(normalizeIntent(forecast, ALLOWED).bestTime).toBeNull()
+    expect(normalizeIntent(judging, ALLOWED).bestTime).toBeNull()
+  })
+
+  it('keeps a trimmed place only when saving a place', () => {
+    const place = { name: ' gym ', postcode: ' SE1 ' }
+    const saving = makeIntent({ kind: 'save_place', place })
+    const checking = makeIntent({ kind: 'activity_check', place })
+    expect(normalizeIntent(saving, ALLOWED).place).toEqual({ name: 'gym', postcode: 'SE1' })
+    expect(normalizeIntent(checking, ALLOWED).place).toBeNull()
+  })
+
+  it('drops a place with a blank name or postcode', () => {
+    const blank = makeIntent({ kind: 'save_place', place: { name: 'gym', postcode: '  ' } })
+    expect(normalizeIntent(blank, ALLOWED).place).toBeNull()
+  })
+
   it('keeps a routine only when saving a routine', () => {
     const saving = makeIntent({ kind: 'save_routine', routine: COMMUTE_HOME })
     const checking = makeIntent({ kind: 'activity_check', routine: COMMUTE_HOME })
@@ -96,5 +118,55 @@ describe('normalizeIntent', () => {
     )
     expect(normalizeIntent(makeIntent({ activity: 'other' }), ALLOWED).activity).toBe('other')
     expect(normalizeIntent(makeIntent({ activity: null }), ALLOWED).activity).toBeNull()
+  })
+
+  it('keeps a routine change only for change_routine, without the fields stop does not use', () => {
+    const routineChange = {
+      action: 'stop',
+      days: ['mon'],
+      removeDays: null,
+      time: '08:00',
+      shiftMinutes: 30,
+      durationMin: null,
+    } as const
+    const stopping = makeIntent({
+      kind: 'change_routine',
+      routineChange: { ...routineChange, days: ['mon'] },
+    })
+    expect(normalizeIntent(stopping, ALLOWED).routineChange).toEqual({
+      action: 'stop',
+      days: null,
+      removeDays: null,
+      time: null,
+      shiftMinutes: null,
+      durationMin: null,
+    })
+    const checking = makeIntent({
+      kind: 'activity_check',
+      routineChange: { ...routineChange, days: ['mon'] },
+    })
+    expect(normalizeIntent(checking, ALLOWED).routineChange).toBeNull()
+  })
+
+  it('drops empty day lists and a zero shift from an update', () => {
+    const intent = makeIntent({
+      kind: 'change_routine',
+      routineChange: {
+        action: 'update',
+        days: [],
+        removeDays: ['fri'],
+        time: ' ',
+        shiftMinutes: 0,
+        durationMin: 60,
+      },
+    })
+    expect(normalizeIntent(intent, ALLOWED).routineChange).toEqual({
+      action: 'update',
+      days: null,
+      removeDays: ['fri'],
+      time: null,
+      shiftMinutes: null,
+      durationMin: 60,
+    })
   })
 })

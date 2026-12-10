@@ -11,7 +11,7 @@ import {
 } from '@/core/answer/reply-templates'
 import type { Intent } from '@/core/intent/schema'
 import { makeIntent } from '@/core/intent/test-intents'
-import { feedback, messages, routines, userActivitySettings } from '@/db/schema'
+import { feedback, messages, userActivitySettings } from '@/db/schema'
 import { mockAdapter, scriptedModel } from './llm/test-helpers'
 import {
   adapterDown,
@@ -19,6 +19,8 @@ import {
   adapterReturning,
   type ChatWorld,
   createChatWorld,
+  neverOfferRoutineFor,
+  routinesSavedFromChat,
   SAM,
   TUESDAY_AFTERNOON,
 } from './test-kit'
@@ -197,6 +199,7 @@ describe('handleMessage: asking which place', () => {
 describe('handleMessage: things to save', () => {
   it('offers to remember an activity it does not know, without saving it yet', async () => {
     const world = createChatWorld(adapterReturning(PADDLEBOARDING_TOMORROW))
+    neverOfferRoutineFor(world, 'other:paddleboarding')
     const reply = await world.say('paddleboarding tomorrow?')
     expect(reply.kind).toBe('offer_activity')
     expect(reply.text).toContain('paddleboarding tomorrow in Clapham')
@@ -204,7 +207,7 @@ describe('handleMessage: things to save', () => {
     expect(reply.action).toEqual({ type: 'save_custom_activity', status: 'pending' })
     expect(reply.trace?.decision).toBe('answer:generic+offer_activity')
     const activityIds = world.deps.repo.loadUserContext(SAM).activities.map(({ id }) => id)
-    expect(activityIds).toEqual(['umbrella', 'cycling', 'beach'])
+    expect(activityIds).not.toContain('custom:user-sam:paddleboarding')
   })
 
   it('asks to confirm a routine and saves nothing before a Yes', async () => {
@@ -224,7 +227,7 @@ describe('handleMessage: things to save', () => {
     expect(reply.kind).toBe('confirm_routine')
     expect(reply.text).toContain('Shoreditch → Clapham, Mon–Fri at 17:45')
     expect(reply.action).toEqual({ type: 'save_routine', status: 'pending' })
-    expect(world.db.select().from(routines).all()).toEqual([])
+    expect(routinesSavedFromChat(world)).toEqual([])
   })
 
   it('saves a preference as a merged override for the activity', async () => {
@@ -239,7 +242,7 @@ describe('handleMessage: things to save', () => {
     for (const fragment of ['drizzle', '0.5 mm/h', 'cycling'])
       expect(reply.text).toContain(fragment)
     const settings = world.db.select().from(userActivitySettings).all()
-    expect(settings).toEqual([
+    expect(settings).toMatchObject([
       { userId: SAM, activityId: 'cycling', overrides: { minRainMm: 0.5 } },
     ])
   })
@@ -307,6 +310,48 @@ describe('handleMessage: off-topic and LLM failures', () => {
   })
 })
 
+describe("handleMessage: Sam's own activities", () => {
+  const SOCCER_ID = 'custom:user-sam:soccer'
+  const SWIMMING_ID = 'custom:user-sam:swimming'
+
+  it('offers the LLM his soccer and swimming besides the built-ins', async () => {
+    const footballTomorrow = makeIntent({
+      kind: 'activity_check',
+      activity: SOCCER_ID,
+      timeRef: 'tomorrow morning',
+    })
+    const model = scriptedModel({ text: JSON.stringify(footballTomorrow) })
+    const world = createChatWorld(mockAdapter(model))
+    const reply = await world.say('Is it good for football tomorrow morning?')
+    const prompt = JSON.stringify(model.doGenerateCalls[0]?.prompt)
+    expect(prompt).toContain(`${SOCCER_ID} (Soccer)`)
+    expect(prompt).toContain(`${SWIMMING_ID} (Swimming)`)
+    expect(reply.kind).toBe('answer')
+    expect(reply.trace?.intent.activity).toBe(SOCCER_ID)
+  })
+
+  it('reads "football" as his soccer without the LLM', async () => {
+    const world = createChatWorld(adapterDown())
+    const reply = await world.say('Is it good for football tomorrow morning?')
+    expect(reply.kind).toBe('answer')
+    expect(reply.trace).toMatchObject({
+      intentSource: 'fallback',
+      intent: { activity: SOCCER_ID, timeRef: 'tomorrow morning' },
+    })
+  })
+
+  it('reads "swim at the lido" as his swimming at London Fields Lido without the LLM', async () => {
+    const world = createChatWorld(adapterDown(), TUESDAY_AFTERNOON)
+    const reply = await world.say('Can I swim at the lido this afternoon?')
+    expect(reply.kind).toBe('answer')
+    expect(reply.trace).toMatchObject({
+      intentSource: 'fallback',
+      intent: { activity: SWIMMING_ID, placeRef: 'the lido' },
+      resolvedPlace: 'London Fields Lido',
+    })
+  })
+})
+
 describe('handleMessage: conversation', () => {
   it('stores both sides of the turn, with the reply payload, for a reload', async () => {
     const world = createChatWorld(adapterReturning(UMBRELLA_THIS_EVENING), TUESDAY_AFTERNOON)
@@ -338,7 +383,8 @@ describe('handleMessage: conversation', () => {
 
     const secondPrompt = JSON.stringify(model.doGenerateCalls[1]?.prompt)
     expect(secondPrompt).toContain('Can I cycle home at 6?')
-    expect(secondPrompt).not.toMatch(/Clapham|Shoreditch|%/)
+    // "Clapham Common" is one of Sam's saved place labels, which the prompt lists by design.
+    expect(secondPrompt).not.toMatch(/Clapham(?! Common)|Shoreditch|%/)
   })
 })
 

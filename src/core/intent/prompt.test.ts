@@ -62,4 +62,50 @@ describe('buildIntentPrompt', () => {
     expect(second.system).toBe(first.system)
     expect(second.prompt).toContain('Saved places: none')
   })
+
+  it('names the offered activity right after "Is this a regular thing?", and nothing else', () => {
+    const { prompt } = buildIntentPrompt(buildInput({ offeredActivity: 'cycling' }))
+    expect(prompt).toContain('Assistant just asked: is cycling a regular thing?')
+    expect(buildIntentPrompt(buildInput()).prompt).not.toContain('Assistant just asked')
+  })
+
+  it('names the alert the user just got by activity, time and day only', () => {
+    const alertContext = {
+      kind: 'rain',
+      activityName: 'soccer',
+      time: '09:00',
+      day: 'today',
+    } as const
+    const { prompt } = buildIntentPrompt(buildInput({ alertContext }))
+    expect(prompt).toContain(
+      'Context: the user just got a rain alert for their soccer at 09:00 today.',
+    )
+    expect(buildIntentPrompt(buildInput()).prompt).not.toContain('Context:')
+  })
+
+  it('calls an all-clear an all-clear', () => {
+    const alertContext = {
+      kind: 'all_clear',
+      activityName: 'cycling',
+      time: '17:00',
+      day: 'today',
+    } as const
+    const { prompt } = buildIntentPrompt(buildInput({ alertContext }))
+    expect(prompt).toContain(
+      'Context: the user just got an all-clear for their cycling at 17:00 today.',
+    )
+  })
+
+  it('explains bestTime and alert follow-ups with examples', () => {
+    const { system } = buildIntentPrompt(buildInput())
+    expect(system).toContain('"bestTime":true')
+    expect(system).toContain('what time should I pick?')
+    expect(system).toContain('"time":"18:00"')
+  })
+
+  it('explains change_routine with examples', () => {
+    const { system } = buildIntentPrompt(buildInput())
+    expect(system).toContain('change_routine')
+    expect(system).toContain('"shiftMinutes":-60')
+  })
 })

@@ -1,0 +1,12 @@
+{
+  "id": "fri-morning-showers",
+  "description": "Friday 18 June in London: showers from 08:00 to 11:00 (rain chance 65%, 1 mm/h). They hit Sam's 09:00 soccer (he plays up to a 50% rain chance), so the warning comes at 08:00, an hour ahead. Reset turns it into an editable event.",
+  "regionId": "london",
+  "overlays": [
+    {
+      "from": "2027-06-18T08:00",
+      "to": "2027-06-18T11:00",
+      "set": { "rainProb": 0.65, "rainMm": 1 }
+    }
+  ]
+}

@@ -4,7 +4,13 @@
 // weekly subset, so a hand-rolled parser with Luxon is simpler and DST-safe.
 import type { DateTime } from 'luxon'
 import { WEEKDAYS, type Weekday } from '../intent/schema'
-import { atLocalHour, startOfLocalDay, toIsoString, toZonedDateTime } from '../time/local-time'
+import {
+  atLocalHour,
+  startOfLocalDate,
+  startOfLocalDay,
+  toIsoString,
+  toZonedDateTime,
+} from '../time/local-time'
 
 /** RFC 5545 day codes, in the same order as WEEKDAYS (Monday first, like Luxon's 1–7). */
 const RRULE_DAY_CODES = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const
@@ -44,6 +50,12 @@ export function nextOccurrences(rrule: string, from: string, to: string): string
     }
   }
   return occurrences
+}
+
+/** The departure on a London date ("2027-06-15") at the rule's time, ISO 8601. */
+export function departureOn(rrule: string, localDate: string): string {
+  const rule = parseWeeklyRule(rrule)
+  return toIsoString(atLocalHour(startOfLocalDate(localDate), rule.hour, rule.minute))
 }
 
 function sortedDays(days: readonly Weekday[]): Weekday[] {
