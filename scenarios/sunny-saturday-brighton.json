@@ -1,12 +1,32 @@
 {
   "id": "sunny-saturday-brighton",
-  "description": "Dry, bright and light winds in Brighton on Saturday from late morning.",
+  "description": "Saturday 19 June in Brighton is warm, dry and calm from 10:00 to 18:00, with one breezy hour at 14:00, so the best beach window is a clear 10:00-14:00 run. Sunday 20 June turns showery for contrast.",
   "regionId": "brighton",
   "overlays": [
     {
-      "from": "2026-12-19T10:00",
-      "to": "2026-12-19T15:00",
-      "set": { "rainProb": 0.05, "rainMm": 0, "windMph": 6, "tempC": 12 }
+      "from": "2027-06-19T10:00",
+      "to": "2027-06-19T12:00",
+      "set": { "tempC": 22, "rainProb": 0.05, "rainMm": 0, "windMph": 8, "gustMph": 12 }
+    },
+    {
+      "from": "2027-06-19T12:00",
+      "to": "2027-06-19T14:00",
+      "set": { "tempC": 24, "rainProb": 0.05, "rainMm": 0, "windMph": 8, "gustMph": 12 }
+    },
+    {
+      "from": "2027-06-19T14:00",
+      "to": "2027-06-19T15:00",
+      "set": { "tempC": 23, "rainProb": 0.1, "rainMm": 0, "windMph": 19, "gustMph": 30 }
+    },
+    {
+      "from": "2027-06-19T15:00",
+      "to": "2027-06-19T18:00",
+      "set": { "tempC": 23, "rainProb": 0.08, "rainMm": 0, "windMph": 9, "gustMph": 14 }
+    },
+    {
+      "from": "2027-06-20T09:00",
+      "to": "2027-06-20T19:00",
+      "set": { "rainProb": 0.6, "rainMm": 1.2, "windMph": 15, "gustMph": 25 }
     }
   ]
 }

@@ -15,16 +15,34 @@ export const BUILT_IN_ACTIVITIES: Record<
   umbrella: {
     name: 'Umbrella',
     scorer: 'umbrella',
-    defaults: { maxRainProb: 0.4, minTempC: -10, maxWindMph: 60, needsDaylight: false },
+    defaults: {
+      maxRainProb: 0.4,
+      minRainMm: 0.1,
+      minTempC: -10,
+      maxWindMph: 60,
+      needsDaylight: false,
+    },
   },
   cycling: {
     name: 'Cycling commute',
     scorer: 'route',
-    defaults: { maxRainProb: 0.3, minTempC: 2, maxWindMph: 20, needsDaylight: false },
+    defaults: {
+      maxRainProb: 0.3,
+      minRainMm: 0.2,
+      minTempC: 2,
+      maxWindMph: 20,
+      needsDaylight: false,
+    },
   },
   beach: {
     name: 'Beach',
     scorer: 'best_window',
-    defaults: { maxRainProb: 0.2, minTempC: 17, maxWindMph: 15, needsDaylight: true },
+    defaults: {
+      maxRainProb: 0.2,
+      minRainMm: 0.1,
+      minTempC: 17,
+      maxWindMph: 15,
+      needsDaylight: true,
+    },
   },
 }

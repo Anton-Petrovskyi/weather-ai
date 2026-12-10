@@ -2,6 +2,7 @@
 // code then resolves places/times and decides the weather outcome.
 // The activity enum is built per user, from built-in plus their custom activity ids.
 import { z } from 'zod'
+import { THRESHOLD_BOUNDS } from '../activities/thresholds'
 
 export const INTENT_KINDS = [
   'activity_check',
@@ -14,11 +15,18 @@ export const INTENT_KINDS = [
 
 export type IntentKind = (typeof INTENT_KINDS)[number]
 
-/** Thresholds for an ad-hoc ("other") activity. Bounded so the LLM cannot produce nonsense. */
+function boundedNumber(bounds: { min: number; max: number }) {
+  return z.number().min(bounds.min).max(bounds.max).optional()
+}
+
+/**
+ * Thresholds for an ad-hoc ("other") activity. Bounded by THRESHOLD_BOUNDS, the same bounds
+ * stored thresholds are clamped to, so the LLM cannot produce nonsense.
+ */
 export const CustomConditionsSchema = z.object({
-  maxRainProb: z.number().min(0).max(1).optional(),
-  minTempC: z.number().min(-10).max(35).optional(),
-  maxWindMph: z.number().min(0).max(60).optional(),
+  maxRainProb: boundedNumber(THRESHOLD_BOUNDS.maxRainProb),
+  minTempC: boundedNumber(THRESHOLD_BOUNDS.minTempC),
+  maxWindMph: boundedNumber(THRESHOLD_BOUNDS.maxWindMph),
   needsDaylight: z.boolean().optional(),
 })
 

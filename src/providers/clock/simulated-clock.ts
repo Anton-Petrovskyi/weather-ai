@@ -3,9 +3,9 @@
 import { DateTime, type Duration } from 'luxon'
 import { CLOCK_ZONE, type Clock } from './clock'
 
-/** Demo start: Monday 14 Dec 2026, 08:00 London time. */
+/** Demo start: Monday 14 June 2027, 08:00 London time (summer, so the beach day is believable). */
 export const DEMO_START: DateTime = DateTime.fromObject(
-  { year: 2026, month: 12, day: 14, hour: 8, minute: 0 },
+  { year: 2027, month: 6, day: 14, hour: 8, minute: 0 },
   { zone: CLOCK_ZONE },
 )
 

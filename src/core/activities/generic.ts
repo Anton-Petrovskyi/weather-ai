@@ -1,12 +1,43 @@
-// Generic scorer for custom ("other") activities: checks every hour in the window
-// against the user's thresholds and reports the worst violation.
+// Generic scorer for custom ("other") activities, e.g. "picnic" or "dog walk": checks the
+// window's hours against the user's conditions with the shared verdict rule.
+import type { CustomConditions } from '../intent/schema'
+import { horizonFor } from '../time/horizon'
 import type { ForecastHour } from '../weather/types'
-import type { Thresholds } from './thresholds'
-import type { ScoreResult } from './types'
+import { assessWindow } from './assessment'
+import { beyondForecastResult, scoreContext, scoreWindow } from './results'
+import { isDaySizedWindow, keepHoursOrAll } from './scoring-helpers'
+import { mergeThresholds, type Thresholds } from './thresholds'
+import type { ScoreInput, ScoreResult } from './types'
 
-export function scoreGeneric(
-  _hours: readonly ForecastHour[],
-  _thresholds: Thresholds,
-): ScoreResult {
-  throw new Error('Not implemented: scoreGeneric')
+/** A sensible outdoor activity when the user gave no conditions of their own. */
+export const GENERIC_DEFAULTS: Thresholds = {
+  maxRainProb: 0.3,
+  minRainMm: 0.2,
+  minTempC: 5,
+  maxWindMph: 25,
+  needsDaylight: false,
+}
+
+/** Thresholds for an "other" activity: the Intent's customConditions over GENERIC_DEFAULTS. */
+export function genericThresholds(conditions: CustomConditions = {}): Thresholds {
+  return mergeThresholds(GENERIC_DEFAULTS, conditions)
+}
+
+export function scoreGeneric(input: ScoreInput): ScoreResult {
+  const horizon = horizonFor(input.window, input.forecast)
+  if (horizon === 'beyond') return beyondForecastResult(input.activityId, input.window)
+
+  const assessment = assessWindow(input, horizon, {
+    selectHours: (hours) => relevantHours(hours, input),
+  })
+  return scoreWindow(scoreContext(input, horizon), assessment, input.thresholds)
+}
+
+/**
+ * A daylight activity asked about for a whole day is judged on that day's daylight hours,
+ * otherwise every winter day would be "dark". Short windows keep all their hours.
+ */
+function relevantHours(hours: ForecastHour[], input: ScoreInput): ForecastHour[] {
+  if (!input.thresholds.needsDaylight || !isDaySizedWindow(input.window)) return hours
+  return keepHoursOrAll(hours, (hour) => hour.isDaylight)
 }

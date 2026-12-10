@@ -1,12 +1,38 @@
 {
   "id": "commute-rain",
-  "description": "Heavy rain over London during Tuesday's morning commute.",
+  "description": "Sam cycles home from Shoreditch to Clapham around 17:45 on Tuesday 15 June. The 08:00 forecast says the evening stays dry; the 15:00 re-issue brings rain in from about 17:40 (0.65 in the 17:00 hour, 0.85 from 18:00) with stronger gusts, so the assistant should warn before the ride.",
   "regionId": "london",
-  "overlays": [
+  "overlays": [],
+  "versions": [
     {
-      "from": "2026-12-15T07:00",
-      "to": "2026-12-15T10:00",
-      "set": { "rainProb": 0.85, "rainMm": 3.2, "windMph": 14 }
+      "issuedAt": "2027-06-15T08:00",
+      "overlays": [
+        {
+          "from": "2027-06-15T16:00",
+          "to": "2027-06-15T20:00",
+          "set": { "rainProb": 0.1, "rainMm": 0 }
+        }
+      ]
+    },
+    {
+      "issuedAt": "2027-06-15T15:00",
+      "overlays": [
+        {
+          "from": "2027-06-15T16:00",
+          "to": "2027-06-15T17:00",
+          "set": { "rainProb": 0.1, "rainMm": 0 }
+        },
+        {
+          "from": "2027-06-15T17:00",
+          "to": "2027-06-15T18:00",
+          "set": { "rainProb": 0.65, "rainMm": 0.6, "windMph": 12, "gustMph": 22 }
+        },
+        {
+          "from": "2027-06-15T18:00",
+          "to": "2027-06-15T20:00",
+          "set": { "rainProb": 0.85, "rainMm": 2.5, "windMph": 14, "gustMph": 26 }
+        }
+      ]
     }
   ]
 }

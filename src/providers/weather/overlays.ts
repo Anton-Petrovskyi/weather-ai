@@ -1,0 +1,95 @@
+// Applies scenario overlays to forecast hours. Base overlays always apply; on top of them comes
+// the latest scenario version issued at or before asOf, which is how a forecast can "change its
+// mind" as simulated time moves on (the flip-flop scenario).
+import { DateTime } from 'luxon'
+import {
+  parseLocalDateTime,
+  startOfHour,
+  toIsoString,
+  toZonedDateTime,
+} from '@/core/time/local-time'
+import type { ForecastHour } from '@/core/weather/types'
+import type { RegionId } from './regions'
+import type { Overlay, Scenario, ScenarioVersion } from './scenario-schema'
+
+type HourFields = Overlay['set']
+
+function issueTimeMillis(version: ScenarioVersion): number {
+  return parseLocalDateTime(version.issuedAt).toMillis()
+}
+
+/** The latest version issued at or before asOf, or undefined if none was issued yet. */
+export function pickForecastVersion(
+  scenario: Scenario,
+  asOf: DateTime,
+): ScenarioVersion | undefined {
+  const issued = (scenario.versions ?? []).filter(
+    (version) => issueTimeMillis(version) <= asOf.toMillis(),
+  )
+  return issued.sort((first, second) => issueTimeMillis(first) - issueTimeMillis(second)).at(-1)
+}
+
+function scenariosFor(scenarios: readonly Scenario[], regionId: RegionId): Scenario[] {
+  return scenarios.filter((scenario) => scenario.regionId === regionId)
+}
+
+/** Overlays in the order they apply: each scenario's base overlays, then its picked version. */
+export function activeOverlays(
+  scenarios: readonly Scenario[],
+  regionId: RegionId,
+  asOf: DateTime,
+): Overlay[] {
+  return scenariosFor(scenarios, regionId).flatMap((scenario) => [
+    ...scenario.overlays,
+    ...(pickForecastVersion(scenario, asOf)?.overlays ?? []),
+  ])
+}
+
+/**
+ * When the forecast was issued: the newest picked version, or asOf floored to the hour if that
+ * is later. A real tower API reissues every few minutes even when nothing changed, so the mock
+ * reissues hourly too; otherwise an unchanged forecast would look stale to shouldNotify.
+ */
+export function forecastIssuedAt(
+  scenarios: readonly Scenario[],
+  regionId: RegionId,
+  asOf: DateTime,
+): string {
+  const versionIssueTimes = scenariosFor(scenarios, regionId)
+    .map((scenario) => pickForecastVersion(scenario, asOf)?.issuedAt)
+    .filter((issuedAt) => issuedAt !== undefined)
+    .map(parseLocalDateTime)
+  const hourlyReissue = startOfHour(asOf)
+  return toIsoString(DateTime.max(hourlyReissue, ...versionIssueTimes))
+}
+
+function overlayCoversHour(overlay: Overlay, hourStart: DateTime): boolean {
+  return parseLocalDateTime(overlay.from) <= hourStart && hourStart < parseLocalDateTime(overlay.to)
+}
+
+/**
+ * Merges overlay fields into an hour. If an overlay sets the wind but not the gusts, gusts keep
+ * their baseline ratio to the wind, so a calmer overlay never leaves stray strong gusts behind.
+ */
+export function applyHourFields(hour: ForecastHour, fields: HourFields): ForecastHour {
+  const merged = { ...hour, ...fields }
+  if (fields.windMph === undefined || fields.gustMph !== undefined) return merged
+  const gustRatio = hour.windMph > 0 ? hour.gustMph / hour.windMph : 1
+  return { ...merged, gustMph: Math.round(fields.windMph * gustRatio) }
+}
+
+function applyOverlaysToHour(hour: ForecastHour, overlays: readonly Overlay[]): ForecastHour {
+  const hourStart = toZonedDateTime(hour.time)
+  return overlays.reduce(
+    (current, overlay) =>
+      overlayCoversHour(overlay, hourStart) ? applyHourFields(current, overlay.set) : current,
+    hour,
+  )
+}
+
+export function applyOverlays(
+  hours: readonly ForecastHour[],
+  overlays: readonly Overlay[],
+): ForecastHour[] {
+  return hours.map((hour) => applyOverlaysToHour(hour, overlays))
+}

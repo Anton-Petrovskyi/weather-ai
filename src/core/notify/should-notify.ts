@@ -1,42 +1,66 @@
-// Decides whether a scored routine occurrence deserves a proactive notification.
-// Five rules, all must pass: relevant (routine active, occurrence in look-ahead),
-// material (score crosses WARN_AT / ALL_CLEAR_BELOW), new (no prior notification with this
-// dedup key), actionable (enough lead time to change plans), allowed (update budget, quiet hours).
-import type { ScoreResult } from '../activities/types'
-import type { NotificationKind } from './dedup-key'
+// Decides whether a routine occurrence deserves a proactive notification right now.
+// Five rules, checked in order; the first that fails explains the skip:
+//   relevant   - the watch is active, the occurrence is ahead, the forecast is fresh and hourly
+//   material   - risk crosses the user's warn level (or, after a warning, drops to all-clear)
+//   new        - it differs from what was last sent for this occurrence
+//   actionable - lead time is within [minLeadMin, maxLeadMin]
+//   allowed    - not in quiet hours; a new warning must also be under the daily cap
+//                (updates and all-clears correct an earlier warning, so they are exempt)
+// Hysteresis details: hysteresis.ts. The DB's unique dedup_key is the final never-twice guard.
+// Pure: `now` is passed in.
+import { localDateOf, toZonedDateTime } from '../time/local-time'
+import { dedupKey, type NotificationKind } from './dedup-key'
+import { pickCandidateKind, whyNotNew } from './hysteresis'
+import { whyNotActionable, whyNotAllowed, whyNotRelevant } from './rules'
+import type {
+  LatestScore,
+  NotifyContext,
+  NotifyDecision,
+  NotifyHistory,
+  NotifyPrefs,
+  NotifyRule,
+  Watch,
+} from './types'
 
-/** Badness (1 - score) at or above which we warn. */
-export const WARN_AT = 0.6
-/** After a warning, badness below this triggers an all-clear. */
-export const ALL_CLEAR_BELOW = 0.3
-/** At most this many 'update' notifications per routine occurrence (anti flip-flop). */
-export const MAX_UPDATES_PER_OCCURRENCE = 1
+export * from './types'
 
-export type NotifyRule = 'relevant' | 'material' | 'new' | 'actionable' | 'allowed'
+export function shouldNotify(
+  watch: Watch,
+  latest: LatestScore,
+  history: NotifyHistory,
+  prefs: NotifyPrefs,
+  now: string,
+): NotifyDecision {
+  assertValidTimes(watch.occurrenceStart, latest.forecastIssuedAt)
+  const context: NotifyContext = { watch, latest, history, prefs, now: toZonedDateTime(now) }
 
-export interface PriorNotification {
-  kind: NotificationKind
-  /** ISO 8601 creation time. */
-  createdAt: string
+  const notRelevant = whyNotRelevant(context)
+  if (notRelevant) return skip('relevant', notRelevant)
+  const candidate = pickCandidateKind(context)
+  if ('skipReason' in candidate) return skip('material', candidate.skipReason)
+  const notNew = whyNotNew(context, candidate.kind)
+  if (notNew) return skip('new', notNew)
+  const notActionable = whyNotActionable(context)
+  if (notActionable) return skip('actionable', notActionable)
+  const notAllowed = whyNotAllowed(context, candidate.kind)
+  if (notAllowed) return skip('allowed', notAllowed)
+  return send(watch, candidate.kind, latest.score.risk)
 }
 
-export interface ShouldNotifyInput {
-  routineActive: boolean
-  /** ISO 8601 start of the occurrence and the current time (from the Clock). */
-  occurrenceStart: string
-  now: string
-  lookAheadHours: number
-  /** Minimum lead time for a warning to be actionable. */
-  minLeadMinutes: number
-  score: ScoreResult
-  /** Notifications already sent for this routine occurrence, oldest first. */
-  prior: readonly PriorNotification[]
+function skip(failedRule: NotifyRule, reason: string): NotifyDecision {
+  return { action: 'skip', failedRule, reason }
 }
 
-export type NotifyDecision =
-  | { action: 'send'; kind: NotificationKind; reason: string }
-  | { action: 'skip'; failedRule: NotifyRule; reason: string }
+function send(watch: Watch, kind: NotificationKind, risk: number): NotifyDecision {
+  return {
+    action: 'send',
+    kind,
+    dedupKey: dedupKey(watch.userId, watch.routineId, localDateOf(watch.occurrenceStart), kind),
+    reason: `${kind} at risk ${risk}`,
+  }
+}
 
-export function shouldNotify(_input: ShouldNotifyInput): NotifyDecision {
-  throw new Error('Not implemented: shouldNotify')
+/** Bad timestamps would turn every comparison into NaN and silently pass rules. */
+function assertValidTimes(...isoTimes: string[]): void {
+  for (const isoTime of isoTimes) toZonedDateTime(isoTime)
 }

@@ -78,6 +78,15 @@ Tables: users, places, routines, activities, user_activity_settings, notificatio
   add its env vars to `src/config/env.ts` and `.env.example`. Ask the user before adding the SDK package.
 - Git: the user runs git write commands (add, commit, push) themselves. Claude only reads git state (status, diff, log) and suggests commands.
 
+## Code style (readability first)
+
+- Short functions (aim ≤ 20 lines) that do one thing; name them for what they return or decide (`pickForecastVersion`, `isInQuietHours`).
+- Descriptive names, no abbreviations; named constants instead of magic numbers (`MIN_LEAD_MIN = 20`, not `20`).
+- Early returns over nested `if`/`else`; no clever one-liners. Prefer plain data + pure functions over classes (classes only for stateful adapters like clocks/providers).
+- One idea per file; a 2–5 line header comment says what the module is for. Comment the *why*, not the *what*.
+- Tests read like specs: `describe` the unit, `it('warns when rain starts 40 min before the ride')`; small builders/fixtures over copy-pasted objects.
+- Simplest thing that works: no speculative abstractions or options nobody uses yet.
+
 ## Definition of done
 
 - `bun run check` passes.
