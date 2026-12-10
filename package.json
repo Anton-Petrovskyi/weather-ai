@@ -27,6 +27,7 @@
     "demo:reset": "tsx scripts/demo-reset.ts"
   },
   "dependencies": {
+    "@ai-sdk/google": "4.0.137",
     "@ai-sdk/openai-compatible": "^3.0.103",
     "@tailwindcss/vite": "^4.1.18",
     "@tanstack/react-router": "1.171.0",

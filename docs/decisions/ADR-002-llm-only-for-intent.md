@@ -2,6 +2,8 @@
 
 **Status:** Accepted
 
+> Amended by ADR-005: the LLM is now a pluggable adapter with Gemini as the default; Ollama is optional, and evals run against the active adapter.
+
 ## Context
 
 LLMs are good at understanding loose phrasing ("good for the beach on Saturday?") and bad at being consistent with numbers. A weather assistant that hallucinates a rain chance or a threshold is worse than useless. A small local model (Ollama) is also slower and less reliable than a hosted one.

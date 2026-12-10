@@ -1,4 +1,5 @@
-// Pulls the configured Ollama model (OLLAMA_MODEL) via the `ollama` CLI. Run: `bun run llm:pull`.
+// Pulls the local Ollama model (OLLAMA_MODEL) via the `ollama` CLI, whatever LLM_PROVIDER is,
+// so the local option can be fetched any time. Run: `bun run llm:pull`.
 import { spawn } from 'node:child_process'
 import { getEnv, isPlaceholderModel } from '@/config/env'
 
@@ -26,6 +27,13 @@ child.on('error', (err: NodeJS.ErrnoException) => {
 })
 
 child.on('exit', (code) => {
-  if (code === 0) console.log(`✓ ${env.OLLAMA_MODEL} is ready`)
+  if (code === 0) {
+    console.log(`✓ ${env.OLLAMA_MODEL} is ready`)
+    if (env.LLM_PROVIDER !== 'ollama') {
+      console.log(
+        `  The app uses LLM_PROVIDER=${env.LLM_PROVIDER}; set LLM_PROVIDER=ollama in .env to use it.`,
+      )
+    }
+  }
   process.exit(code ?? 1)
 })

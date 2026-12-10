@@ -4,13 +4,21 @@
 // Nothing here does IO at import time.
 import { existsSync } from 'node:fs'
 import { z } from 'zod'
+import { LLM_PROVIDER_IDS } from '@/providers/llm/adapter'
 
 export const PLACEHOLDER_MODEL = '__choose_me__'
 
 export const EnvSchema = z.object({
-  LLM_PROVIDER: z.enum(['ollama', 'openai', 'anthropic']).default('ollama'),
+  LLM_PROVIDER: z.enum(LLM_PROVIDER_IDS).default('gemini'),
+  // Optional on purpose: without a key the Gemini adapter reports "not configured" and chat
+  // uses the keyword fallback. An empty value counts as missing.
+  GEMINI_API_KEY: z
+    .string()
+    .optional()
+    .transform((v) => v?.trim() || undefined),
+  GEMINI_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
   OLLAMA_BASE_URL: z.url().default('http://localhost:11434/v1'),
-  OLLAMA_MODEL: z.string().min(1),
+  OLLAMA_MODEL: z.string().min(1).default(PLACEHOLDER_MODEL),
   WEATHER_PROVIDER: z.enum(['mock']).default('mock'),
   CLOCK: z.enum(['simulated', 'system']).default('simulated'),
   NOTIFY: z.enum(['feed']).default('feed'),

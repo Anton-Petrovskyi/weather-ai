@@ -4,7 +4,9 @@ One Node process (TanStack Start) with SQLite. Two paths share the same pure cor
 
 ## The rule: code decides, the LLM talks
 
-The LLM turns user text into a typed `Intent` (validated by Zod), and may rephrase a finished answer. It never decides whether it will rain, never picks a threshold and never invents a number. Every weather decision is a pure function in `src/core` with unit tests. If Ollama is down, a keyword fallback builds the `Intent` and templates write the answer.
+The LLM turns user text into a typed `Intent` (validated by Zod), and may rephrase a finished answer. It never decides whether it will rain, never picks a threshold and never invents a number. Every weather decision is a pure function in `src/core` with unit tests. If the LLM is unavailable (no key, provider down, bad output), a keyword fallback builds the `Intent` and templates write the answer.
+
+The LLM sits behind an `LlmAdapter` (`src/providers/llm`). Gemini is the default; Ollama is a local option, picked with `LLM_PROVIDER`. Every adapter gets the same Zod `Intent` schema and validation.
 
 ## Chat path
 
@@ -12,7 +14,8 @@ The LLM turns user text into a typed `Intent` (validated by Zod), and may rephra
 user text
    │
    ▼
-LLM → Intent (Zod)  ──fails / Ollama down──►  keyword fallback → Intent
+LlmAdapter → Intent (Zod)  ──fails / no LLM──►  keyword fallback → Intent
+(Gemini default, Ollama option)
    │
    ▼
 code resolves placeRef → place      (providers/places)
@@ -60,9 +63,9 @@ The insert happens before delivery, so a repeated tick or a retry can never send
 ## Boundaries
 
 - `src/core`: pure, no IO, no `Date.now()`, no `fetch`. Biome blocks imports of db, providers, server, engine, `ai`, drizzle, better-sqlite3 and fs.
-- `src/providers`: interfaces for clock, weather, places, LLM (and push later). Mock or local implementations are the default.
+- `src/providers`: interfaces for clock, weather, places, LLM (and push later). Mock or local implementations are the default, except the LLM (Gemini adapter).
 - `src/server` and `src/engine`: wire providers, db and core together.
-- No network calls on the default path. Ollama runs on localhost.
+- Network: weather, clock, places, notifications, db and tests are local/offline. The only outbound call on the default path is the LLM adapter (Gemini, to Google) when a key is set; it gets only the user message and the allowed activity list, never stored personal data. With `LLM_PROVIDER=ollama` the app is fully offline. No CDN fonts, no telemetry.
 
 ## Production path (not built in the POC)
 
@@ -75,6 +78,6 @@ The insert happens before delivery, so a repeated tick or a retry can never send
 | One region per place               | H3 cells to group users by location, so one forecast fetch serves many users |
 | In-app feed                        | Web Push / APNs                                                              |
 | Single demo user                   | Auth                                                                         |
-| Ollama                             | Same `getModel()` interface; hosted model optional                           |
+| Gemini free tier / Ollama          | Same `LlmAdapter`, provider per env; paid Gemini tier or other provider      |
 
 The core and the provider interfaces stay the same; only the implementations behind them change.

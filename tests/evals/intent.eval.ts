@@ -1,5 +1,5 @@
 // Intent evals: the golden set in intent-golden.json run against the real local Ollama model.
-// Run with `bun run test:evals` (needs Ollama + OLLAMA_MODEL pulled). Kept out of `bun run check`.
+// Run with `bun run test:evals` against the active LLM adapter (LLM_PROVIDER). Kept out of `bun run check`.
 // Each case is a todo until the LLM intent parser exists.
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'vitest'
