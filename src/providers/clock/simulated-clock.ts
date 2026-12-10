@@ -1,5 +1,5 @@
-// In-memory simulated clock for demos and tests: starts at a fixed time and only moves
-// when told to (set/advance). Persistence across processes lives in sim-clock-store.ts.
+// In-memory simulated clock for tests: starts at a fixed time and only moves when told to
+// (set/advance). The server uses FileSimulatedClock, which keeps the time in a file instead.
 import { DateTime, type Duration } from 'luxon'
 import { CLOCK_ZONE, type Clock } from './clock'
 

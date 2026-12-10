@@ -15,7 +15,7 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:evals": "vitest run --config vitest.evals.config.ts",
+    "test:evals": "vitest run --config vitest.evals.config.ts --silent=false --disableConsoleIntercept",
     "check": "bun run typecheck && bun run lint && bun run test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",

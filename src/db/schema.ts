@@ -4,13 +4,12 @@
 // JSON payloads are TEXT columns holding JSON (mode 'json').
 import { sql } from 'drizzle-orm'
 import { integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import type { ChatTrace, PendingAction, PendingClarification, ReplyKind } from '@/chat/types'
+import type { ThresholdOverrides } from '@/core/activities/thresholds'
+import type { StripHour } from '@/core/answer/hourly-strip'
+import type { FeedbackRating, Intent } from '@/core/intent/schema'
 
-type ThresholdsJson = {
-  maxRainProb?: number
-  minTempC?: number
-  maxWindMph?: number
-  needsDaylight?: boolean
-}
+const PLACE_KINDS = ['home', 'work', 'saved', 'public'] as const
 
 const createdAt = () =>
   integer('created_at', { mode: 'timestamp_ms' })
@@ -29,6 +28,11 @@ export const places = sqliteTable('places', {
   /** null = global place available to everyone. */
   userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
   label: text('label').notNull(),
+  kind: text('kind', { enum: PLACE_KINDS }).notNull().default('saved'),
+  /** JSON string[]: other names for the place ("home", "my place"). */
+  aliases: text('aliases', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
+  /** JSON string[]: what the place is a destination for ("beach"). */
+  tags: text('tags', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
   lat: real('lat').notNull(),
   lon: real('lon').notNull(),
   regionId: text('region_id').notNull(),
@@ -39,7 +43,9 @@ export const activities = sqliteTable('activities', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   scorer: text('scorer', { enum: ['umbrella', 'route', 'best_window', 'generic'] }).notNull(),
-  defaultThresholds: text('default_thresholds', { mode: 'json' }).$type<ThresholdsJson>().notNull(),
+  defaultThresholds: text('default_thresholds', { mode: 'json' })
+    .$type<ThresholdOverrides>()
+    .notNull(),
   builtIn: integer('built_in', { mode: 'boolean' }).notNull().default(false),
   /** null for built-ins; custom activities are per-user rows. */
   ownerUserId: text('owner_user_id').references(() => users.id, { onDelete: 'cascade' }),
@@ -72,7 +78,7 @@ export const userActivitySettings = sqliteTable(
     activityId: text('activity_id')
       .notNull()
       .references(() => activities.id, { onDelete: 'cascade' }),
-    overrides: text('overrides', { mode: 'json' }).$type<ThresholdsJson>().notNull(),
+    overrides: text('overrides', { mode: 'json' }).$type<ThresholdOverrides>().notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.activityId] })],
 )
@@ -103,7 +109,15 @@ export const messages = sqliteTable('messages', {
     .references(() => users.id, { onDelete: 'cascade' }),
   role: text('role', { enum: ['user', 'assistant'] }).notNull(),
   text: text('text').notNull(),
-  intentJson: text('intent_json', { mode: 'json' }),
+  /** Assistant replies only: which kind of card the UI shows. */
+  kind: text('kind').$type<ReplyKind>(),
+  intentJson: text('intent_json', { mode: 'json' }).$type<Intent>(),
+  stripJson: text('strip_json', { mode: 'json' }).$type<StripHour[]>(),
+  /** A confirm/offer card's pending action and whether the user said Yes or No. */
+  actionJson: text('action_json', { mode: 'json' }).$type<PendingAction>(),
+  /** A question awaiting an answer: the waiting intent and the candidates offered. */
+  clarificationJson: text('clarification_json', { mode: 'json' }).$type<PendingClarification>(),
+  traceJson: text('trace_json', { mode: 'json' }).$type<ChatTrace>(),
   createdAt: createdAt(),
 })
 
@@ -116,8 +130,8 @@ export const feedback = sqliteTable('feedback', {
     onDelete: 'set null',
   }),
   messageId: text('message_id').references(() => messages.id, { onDelete: 'set null' }),
-  /** e.g. 'useful' | 'not_useful' | 'wrong'; free text for now. */
-  rating: text('rating').notNull(),
+  /** One of FEEDBACK_RATINGS (core/intent/schema); typed in TS, plain text in SQL. */
+  rating: text('rating').$type<FeedbackRating>().notNull(),
   note: text('note'),
   createdAt: createdAt(),
 })

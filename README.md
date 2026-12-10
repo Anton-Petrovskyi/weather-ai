@@ -38,7 +38,7 @@ bun run llm:pull
 bun run llm:check
 ```
 
-Before a demo: `bun run demo:reset` (fresh db, simulated clock at Monday 08:00).
+Before a demo: `bun run demo:reset` (clears and reseeds the db in place, so it is safe while the server runs; simulated clock back to Monday 08:00). `bun run db:reset` deletes the db file: stop the server first.
 
 ## Useful commands
 

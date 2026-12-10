@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { CustomConditions } from '../intent/schema'
 import type { TimeSpan } from '../time/types'
 import { GENERIC_DEFAULTS, genericThresholds, scoreGeneric } from './generic'
 import { type HourOverride, londonIso, makeForecast, windowOf } from './test-fixtures'
@@ -26,9 +27,26 @@ function tomorrowAfternoon(set: HourOverride['set']): HourOverride[] {
   return [{ from: '2026-12-11T12:00', to: '2026-12-11T15:00', set }]
 }
 
+function conditions(set: Partial<CustomConditions>): CustomConditions {
+  return { maxRainProb: null, minTempC: null, maxWindMph: null, needsDaylight: null, ...set }
+}
+
 describe('genericThresholds', () => {
   it('puts the custom conditions over the generic defaults', () => {
-    expect(genericThresholds({ minTempC: 15 })).toEqual({ ...GENERIC_DEFAULTS, minTempC: 15 })
+    const thresholds = genericThresholds(conditions({ minTempC: 15 }))
+    expect(thresholds).toEqual({ ...GENERIC_DEFAULTS, minTempC: 15 })
+  })
+
+  it('keeps the default for every condition the user left out (null)', () => {
+    expect(genericThresholds(conditions({}))).toEqual(GENERIC_DEFAULTS)
+  })
+
+  it('uses the generic defaults when there are no custom conditions at all', () => {
+    expect(genericThresholds(null)).toEqual(GENERIC_DEFAULTS)
+  })
+
+  it('keeps an explicit false for daylight', () => {
+    expect(genericThresholds(conditions({ needsDaylight: false })).needsDaylight).toBe(false)
   })
 })
 
@@ -71,17 +89,17 @@ describe('scoreGeneric', () => {
   })
 
   it("uses the user's own conditions", () => {
-    const warmOnly = genericThresholds({ minTempC: 22 })
+    const warmOnly = genericThresholds(conditions({ minTempC: 22 }))
     expect(score({ thresholds: warmOnly }).reasons).toContain('too_cold')
   })
 
   it('judges a daylight activity on a whole day by its daylight hours', () => {
-    const daylightOnly = genericThresholds({ needsDaylight: true })
+    const daylightOnly = genericThresholds(conditions({ needsDaylight: true }))
     expect(score({ thresholds: daylightOnly }).verdict).toBe('good')
   })
 
   it('flags dark for a daylight activity in a short window after sunset', () => {
-    const daylightOnly = genericThresholds({ needsDaylight: true })
+    const daylightOnly = genericThresholds(conditions({ needsDaylight: true }))
     const evening = windowOf('2026-12-11T20:00', '2026-12-11T22:00')
     expect(score({ thresholds: daylightOnly, window: evening }).reasons).toContain('dark')
   })

@@ -9,6 +9,7 @@ More detail: `docs/architecture.md`, `docs/decisions/`.
 - **The LLM only turns user text into a Zod `Intent`** (and may rephrase a template answer). It never decides weather outcomes and never invents numbers.
 - **Intent schema:** closed enums for anything that drives code: `kind`, and the activity id from an allowed list built per request (built-ins + the user's custom activities + `"other"`). Free text for `placeRef` and `timeRef`; code resolves them. For `"other"`, bounded `customConditions`: `maxRainProb` 0–1, `minTempC` −10–35, `maxWindMph` 0–60, `needsDaylight`.
 - **All weather decisions are pure functions in `src/core`:** the scorers and `shouldNotify`.
+- **`src/chat` orchestrates** (deps injected via `src/server/deps.ts`); `src/core` stays pure.
 - **`src/core` has no IO:** no `Date.now()`, no `fetch`, no db, no `ai`. Time comes from the injected `Clock`. Biome `noRestrictedImports` enforces the import boundary.
 - **Every external dependency** (weather, clock, places/geocoding, push, LLM) sits behind an interface in `src/providers`. The mock or local implementation is the default, except the LLM: it is an `LlmAdapter` (`src/providers/llm/adapter.ts`), Gemini by default, Ollama switchable via `LLM_PROVIDER`. Callers only see `LlmAdapter`.
 - **Templates come first.** The app must still answer with no LLM (no key, provider down, bad output): keyword fallback + templates.
@@ -34,17 +35,17 @@ More detail: `docs/architecture.md`, `docs/decisions/`.
 | `build` / `start`                                     | Production build; `start` serves `dist/` with srvx                     |
 | `typecheck` / `lint` / `format`                       | `tsc --noEmit` / `biome check .` / `biome check --write .`             |
 | `test` / `test:watch`                                 | Vitest unit tests (excludes `tests/evals`)                             |
-| `test:evals`                                          | Intent golden set against the active LLM adapter                       |
+| `test:evals`                                          | Intent golden set vs the active LLM (~21 real calls; run manually)     |
 | `check`                                               | typecheck + lint + test (definition of done)                           |
 | `db:generate` / `db:migrate` / `db:seed` / `db:reset` | Drizzle migrations; `db:reset` = delete db, migrate, seed              |
 | `llm:pull`                                            | `ollama pull $OLLAMA_MODEL`, whatever `LLM_PROVIDER` is                |
-| `llm:check`                                           | Check the active adapter: Gemini key + model, or Ollama up + model     |
+| `llm:check`                                           | Active adapter: key/model + a 1-token generation probe                 |
 | `setup`                                               | install check → `db:reset` → `llm:check`                               |
-| `demo:reset`                                          | db reset + simulated clock set to Monday 08:00 (`data/sim-clock.json`) |
+| `demo:reset`                                          | clear + reseed the db in place (safe while the server runs) + sim clock to Mon 14 Jun 2027 08:00 |
 
 Fresh clone: `bun install` → `cp .env.example .env` → add `GEMINI_API_KEY` to `.env` (the user does this; never commit it, never read `.env`) → `bun run setup` → `bun run dev` → open http://localhost:3000. Optional: `bun run demo:reset` before a demo. `setup` ends with `llm:check`, which fails with a clear message if the key is missing/invalid; the app still works without it. Ollama is optional: `brew install ollama` → `ollama serve` → set `OLLAMA_MODEL` → `bun run llm:pull` → `LLM_PROVIDER=ollama`.
 
-Env (`.env`, validated by Zod in `src/config/env.ts`, fails fast): `LLM_PROVIDER` (`gemini` | `ollama`), `GEMINI_API_KEY` (may be empty → keyword fallback), `GEMINI_MODEL`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `WEATHER_PROVIDER`, `CLOCK`, `NOTIFY`, `DATABASE_URL`, `TZ_DEFAULT`. See `.env.example`.
+Env (`.env`, validated by Zod in `src/config/env.ts`, fails fast): `LLM_PROVIDER` (`gemini` | `ollama`), `GEMINI_API_KEY` (may be empty → keyword fallback), `GEMINI_MODEL`, `LLM_REPHRASE` (default false: optional Gemini rephrase of template answers, numbers-checked), `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `WEATHER_PROVIDER`, `CLOCK`, `NOTIFY`, `DATABASE_URL`, `TZ_DEFAULT`. See `.env.example`.
 
 ## Folder map
 
@@ -52,9 +53,14 @@ Env (`.env`, validated by Zod in `src/config/env.ts`, fails fast): `LLM_PROVIDER
 src/routes       TanStack routes (index = chat + feed + demo panel)
 src/components   React UI
 src/server       server functions: chat.ts, feed.ts, demo.ts
+src/chat         application layer: understand → ground → decide → speak, actions; uses injected
+                 deps; src/core never imports it
 src/core         PURE logic: intent/ (schema, keyword-fallback), time/resolve.ts,
                  activities/ (umbrella, route, best-window, generic scorers, thresholds.ts),
-                 notify/ (should-notify, dedup-key, templates), answer/templates.ts
+                 notify/ (should-notify, dedup-key, templates), places/ (place resolution),
+                 routines/ (weekly rule + occurrences), preferences/ (preference → threshold
+                 overrides), answer/ (answer/reply templates, hourly strip, numbers check),
+                 lib/ (tiny numeric helpers)
 src/engine       tick.ts: evaluates active routines on each clock tick
 src/providers    clock/ (System, Simulated), weather/ (Mock: regions + baseline + scenarios),
                  llm/ (adapters: gemini (default), ollama; registry in index.ts), places/ (seeded + postcodes)

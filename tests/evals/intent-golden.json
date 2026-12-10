@@ -1,69 +1,59 @@
 [
   {
     "text": "Will I need an umbrella tomorrow?",
-    "expected": {
-      "kind": "activity_check",
-      "activity": "umbrella",
-      "placeRef": null,
-      "timeRef": "tomorrow"
-    }
+    "expected": { "kind": "activity_check", "activity": "umbrella" }
   },
+  { "text": "umbrela tmrw?", "expected": { "kind": "activity_check", "activity": "umbrella" } },
   {
-    "text": "Is Saturday good for the beach in Brighton?",
-    "expected": {
-      "kind": "activity_check",
-      "activity": "beach",
-      "placeRef": "Brighton",
-      "timeRef": "Saturday"
-    }
+    "text": "is sat good for the beach",
+    "expected": { "kind": "activity_check", "activity": "beach" }
   },
+  { "text": "beach on sunday?", "expected": { "kind": "activity_check", "activity": "beach" } },
   {
     "text": "Can I cycle home at 6?",
-    "expected": {
-      "kind": "activity_check",
-      "activity": "cycling",
-      "placeRef": "home",
-      "timeRef": "at 6"
-    }
+    "expected": { "kind": "activity_check", "activity": "cycling" }
   },
   {
-    "text": "What's the weather like in Manchester this afternoon?",
-    "expected": {
-      "kind": "forecast",
-      "activity": null,
-      "placeRef": "Manchester",
-      "timeRef": "this afternoon"
-    }
+    "text": "ok to ride in tomoz morning?",
+    "expected": { "kind": "activity_check", "activity": "cycling" }
   },
   {
-    "text": "I cycle to work every weekday at 8:15",
-    "expected": {
-      "kind": "add_routine",
-      "activity": "cycling",
-      "placeRef": "work",
-      "timeRef": "every weekday at 8:15"
-    }
+    "text": "this arvo any good for a jog?",
+    "expected": { "kind": "activity_check", "activity": "other" }
+  },
+  { "text": "bbq saturday?", "expected": { "kind": "activity_check", "activity": "other" } },
+  {
+    "text": "paddleboarding sunday morning",
+    "expected": { "kind": "activity_check", "activity": "other" }
   },
   {
     "text": "Is it dry enough to walk the dog in SW4 tonight?",
-    "expected": {
-      "kind": "activity_check",
-      "activity": "other",
-      "placeRef": "SW4",
-      "timeRef": "tonight"
-    }
+    "expected": { "kind": "activity_check", "activity": "other" }
   },
   {
-    "text": "That rain warning this morning was wrong",
-    "expected": {
-      "kind": "feedback",
-      "activity": null,
-      "placeRef": null,
-      "timeRef": "this morning"
-    }
+    "text": "umbrella tomorrow and is saturday good for the beach?",
+    "expected": { "kind": "activity_check", "activity": "umbrella" }
   },
   {
-    "text": "Tell me a joke",
-    "expected": { "kind": "unknown", "activity": null, "placeRef": null, "timeRef": null }
-  }
+    "text": "What's the weather like in Manchester this afternoon?",
+    "expected": { "kind": "forecast" }
+  },
+  { "text": "hows the weekend looking", "expected": { "kind": "forecast" } },
+  {
+    "text": "I cycle to work every weekday at 8:15, takes about 25 mins",
+    "expected": { "kind": "save_routine", "activity": "cycling" }
+  },
+  {
+    "text": "I ride home from work at 17:30 mon to thu",
+    "expected": { "kind": "save_routine", "activity": "cycling" }
+  },
+  {
+    "text": "I don't mind a bit of drizzle when I'm cycling",
+    "expected": { "kind": "save_preference" }
+  },
+  { "text": "I really hate getting rained on", "expected": { "kind": "save_preference" } },
+  { "text": "that was useful, thanks", "expected": { "kind": "feedback" } },
+  { "text": "didn't need that alert tbh", "expected": { "kind": "feedback" } },
+  { "text": "tell me a joke", "expected": { "kind": "unsupported" } },
+  { "text": "who won the match last night?", "expected": { "kind": "unsupported" } }
 ]

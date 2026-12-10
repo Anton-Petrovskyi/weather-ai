@@ -1,18 +1,28 @@
-// Seeded places for the demo user. Each place belongs to a forecast region.
+// Seeded places: the demo user's home and work, plus public places anyone can ask about.
+// Each place belongs to a forecast region; aliases are the other names people use for it, and
+// tags say which activities it is a destination for (only beach-tagged places are offered for
+// the beach).
+import type { PlaceKind } from '@/core/places/types'
 
 export interface Place {
   id: string
   label: string
+  kind: PlaceKind
+  aliases: string[]
+  tags: string[]
   lat: number
   lon: number
   regionId: string
   postcode?: string | undefined
 }
 
-export const SEEDED_PLACES = [
+export const SEEDED_PLACES: readonly Place[] = [
   {
     id: 'place-clapham',
     label: 'Clapham',
+    kind: 'home',
+    aliases: ['home', 'my place'],
+    tags: [],
     lat: 51.4622,
     lon: -0.1381,
     regionId: 'london',
@@ -21,6 +31,9 @@ export const SEEDED_PLACES = [
   {
     id: 'place-shoreditch',
     label: 'Shoreditch',
+    kind: 'work',
+    aliases: ['work', 'office'],
+    tags: [],
     lat: 51.5265,
     lon: -0.0795,
     regionId: 'london',
@@ -29,9 +42,34 @@ export const SEEDED_PLACES = [
   {
     id: 'place-brighton-seafront',
     label: 'Brighton seafront',
+    kind: 'public',
+    aliases: ['brighton', 'brighton beach'],
+    tags: ['beach'],
     lat: 50.8197,
     lon: -0.1366,
     regionId: 'brighton',
     postcode: 'BN1',
   },
-] as const satisfies readonly Place[]
+  {
+    id: 'place-manchester-centre',
+    label: 'Manchester city centre',
+    kind: 'public',
+    aliases: ['manchester'],
+    tags: [],
+    lat: 53.4808,
+    lon: -2.2426,
+    regionId: 'manchester',
+    postcode: 'M1',
+  },
+  {
+    id: 'place-edinburgh-centre',
+    label: 'Edinburgh city centre',
+    kind: 'public',
+    aliases: ['edinburgh'],
+    tags: [],
+    lat: 55.9533,
+    lon: -3.1883,
+    regionId: 'edinburgh',
+    postcode: 'EH1',
+  },
+]

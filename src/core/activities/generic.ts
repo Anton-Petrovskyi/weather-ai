@@ -6,7 +6,7 @@ import type { ForecastHour } from '../weather/types'
 import { assessWindow } from './assessment'
 import { beyondForecastResult, scoreContext, scoreWindow } from './results'
 import { isDaySizedWindow, keepHoursOrAll } from './scoring-helpers'
-import { mergeThresholds, type Thresholds } from './thresholds'
+import { mergeThresholds, type ThresholdOverrides, type Thresholds } from './thresholds'
 import type { ScoreInput, ScoreResult } from './types'
 
 /** A sensible outdoor activity when the user gave no conditions of their own. */
@@ -18,9 +18,22 @@ export const GENERIC_DEFAULTS: Thresholds = {
   needsDaylight: false,
 }
 
-/** Thresholds for an "other" activity: the Intent's customConditions over GENERIC_DEFAULTS. */
-export function genericThresholds(conditions: CustomConditions = {}): Thresholds {
-  return mergeThresholds(GENERIC_DEFAULTS, conditions)
+/**
+ * Thresholds for an "other" activity: the Intent's customConditions over GENERIC_DEFAULTS.
+ * The LLM sends every field (null when the user didn't say), so null means "use the default".
+ */
+export function genericThresholds(conditions: CustomConditions | null): Thresholds {
+  if (conditions === null) return GENERIC_DEFAULTS
+  return mergeThresholds(GENERIC_DEFAULTS, overridesFrom(conditions))
+}
+
+function overridesFrom(conditions: CustomConditions): ThresholdOverrides {
+  return {
+    maxRainProb: conditions.maxRainProb ?? undefined,
+    minTempC: conditions.minTempC ?? undefined,
+    maxWindMph: conditions.maxWindMph ?? undefined,
+    needsDaylight: conditions.needsDaylight ?? undefined,
+  }
 }
 
 export function scoreGeneric(input: ScoreInput): ScoreResult {

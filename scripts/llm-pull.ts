@@ -1,12 +1,13 @@
 // Pulls the local Ollama model (OLLAMA_MODEL) via the `ollama` CLI, whatever LLM_PROVIDER is,
 // so the local option can be fetched any time. Run: `bun run llm:pull`.
 import { spawn } from 'node:child_process'
-import { getEnv, isPlaceholderModel } from '@/config/env'
+import { getEnv } from '@/config/env'
+import { isPlaceholderModel, PLACEHOLDER_MODEL } from '@/providers/llm/ollama'
 
 const env = getEnv()
 
 if (isPlaceholderModel(env.OLLAMA_MODEL)) {
-  console.log('✗ OLLAMA_MODEL is still the placeholder (__choose_me__).')
+  console.log(`✗ OLLAMA_MODEL is still the placeholder (${PLACEHOLDER_MODEL}).`)
   console.log('  Set it in .env to a small model with structured-output support,')
   console.log(
     '  e.g. OLLAMA_MODEL=qwen3.5:9b, gemma4:e4b or ministral-3:8b, then re-run `bun run llm:pull`.',

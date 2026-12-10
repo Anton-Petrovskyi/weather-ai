@@ -14,6 +14,7 @@ A real weather API needs a network, an API key and returns data we can't control
   - **Seeded baseline**: deterministic hourly weather per region and time, so the same inputs always give the same forecast.
   - **Scenario overlays**: JSON files in `scenarios/` (validated by `ScenarioSchema`) that override the baseline for a region and time window.
   - **Forecast versions by issue time**: a scenario can list `versions` keyed by `issuedAt`, so the forecast can change as the simulated clock moves (used by `flip-flop` to test hysteresis).
+  - **Daily points summarise the daytime**: like a Met Office day forecast, a day's rain, wind and gusts come from the hours 07:00–21:00 local (`aggregate-days.ts`), so breezy night hours on the coast don't make a calm, sunny day look poor. Min/max temperature cover the whole calendar date.
   - **Hourly reissue**: `issuedAt` is the later of the picked version's issue time and asOf floored to the hour. A real API reissues every few minutes even when nothing changes, so an unchanged forecast must not look stale to `shouldNotify`.
 
 ## Consequences

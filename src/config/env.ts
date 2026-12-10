@@ -5,8 +5,7 @@
 import { existsSync } from 'node:fs'
 import { z } from 'zod'
 import { LLM_PROVIDER_IDS } from '@/providers/llm/adapter'
-
-export const PLACEHOLDER_MODEL = '__choose_me__'
+import { PLACEHOLDER_MODEL } from '@/providers/llm/ollama'
 
 export const EnvSchema = z.object({
   LLM_PROVIDER: z.enum(LLM_PROVIDER_IDS).default('gemini'),
@@ -19,6 +18,12 @@ export const EnvSchema = z.object({
   GEMINI_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
   OLLAMA_BASE_URL: z.url().default('http://localhost:11434/v1'),
   OLLAMA_MODEL: z.string().min(1).default(PLACEHOLDER_MODEL),
+  // Off by default: answers are the deterministic templates. 'true' lets the LLM reword them
+  // (numbers are checked against the template; any mismatch keeps the template).
+  LLM_REPHRASE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
   WEATHER_PROVIDER: z.enum(['mock']).default('mock'),
   CLOCK: z.enum(['simulated', 'system']).default('simulated'),
   NOTIFY: z.enum(['feed']).default('feed'),
@@ -43,11 +48,6 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
       'Hint: copy .env.example to .env (cp .env.example .env) and fill in the values.',
     ].join('\n'),
   )
-}
-
-/** True when OLLAMA_MODEL still has the .env.example placeholder. */
-export function isPlaceholderModel(model: string): boolean {
-  return model === PLACEHOLDER_MODEL
 }
 
 let cached: Env | undefined

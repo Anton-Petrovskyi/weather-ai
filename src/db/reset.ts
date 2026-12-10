@@ -1,5 +1,7 @@
-// Drops the local database (file + -wal/-shm), re-runs migrations and seeds.
-// Run: `bun run db:reset`. Also used by scripts/demo-reset.ts.
+// The full reset: deletes the local database (file + -wal/-shm), re-runs migrations and seeds.
+// Stop the server first: a running server would keep a handle on the deleted file. To reset
+// while it runs, use `bun run demo:reset` (clears and reseeds in place, src/db/reseed.ts).
+// Run: `bun run db:reset`.
 import { rmSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { getEnv } from '@/config/env'

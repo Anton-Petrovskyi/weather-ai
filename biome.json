@@ -63,6 +63,8 @@
                       "**/server/**",
                       "**/engine",
                       "**/engine/**",
+                      "**/chat",
+                      "**/chat/**",
                       "@/db",
                       "@/db/**",
                       "@/providers",
@@ -71,11 +73,13 @@
                       "@/server/**",
                       "@/engine",
                       "@/engine/**",
+                      "@/chat",
+                      "@/chat/**",
                       "drizzle-orm",
                       "drizzle-orm/**",
                       "@ai-sdk/**"
                     ],
-                    "message": "src/core must stay pure: it may not import from src/db, src/providers, src/server or src/engine. Pass data and a Clock in as arguments instead."
+                    "message": "src/core must stay pure: it may not import from src/db, src/providers, src/server, src/engine or src/chat. Pass data and a Clock in as arguments instead."
                   }
                 ]
               }

@@ -1,5 +1,6 @@
-// Persists the simulated time to data/sim-clock.json so the dev server, scripts and the
-// engine agree on "now" across processes. Plain JSON: { "now": "<ISO>" }.
+// Reads and writes the simulated time in data/sim-clock.json. Plain JSON: { "now": "<ISO>" }.
+// The server's FileSimulatedClock reads it on every now(), so scripts (demo:reset) and a
+// running server agree on "now" across processes.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DateTime } from 'luxon'

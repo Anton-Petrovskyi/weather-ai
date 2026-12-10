@@ -8,6 +8,20 @@
       "when": 1796862737676,
       "tag": "0000_polite_pandemic",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796873857069,
+      "tag": "0001_chilly_ironclad",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796874676513,
+      "tag": "0002_nasty_secret_warriors",
+      "breakpoints": true
     }
   ]
 }

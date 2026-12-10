@@ -11,6 +11,7 @@ const CLAPHAM = { lat: 51.4622, lon: -0.1381 }
 const BRIGHTON_SEAFRONT = { lat: 50.8197, lon: -0.1366 }
 const COMMUTE_RAIN = loadScenario('scenarios/commute-rain.json')
 const FLIP_FLOP = loadScenario('scenarios/flip-flop.json')
+const SUNNY_SATURDAY = loadScenario('scenarios/sunny-saturday-brighton.json')
 
 function londonTime(local: string): DateTime {
   return DateTime.fromISO(local, { zone: 'Europe/London' })
@@ -131,6 +132,30 @@ describe('MockWeatherProvider commute-rain scenario', () => {
   it('carries the evening rain into the daily point', async () => {
     const forecast = await forecastAt('2027-06-15T15:30', { scenarios })
     expect(dayOn(forecast, '2027-06-15').rainProb).toBe(0.85)
+  })
+})
+
+describe('MockWeatherProvider sunny-saturday-brighton scenario', () => {
+  const options = { place: BRIGHTON_SEAFRONT, scenarios: [SUNNY_SATURDAY] }
+
+  it('makes Saturday calm, dry and warm in the daily forecast seen on Monday', async () => {
+    const saturday = dayOn(await forecastAt('2027-06-14T08:00', options), '2027-06-19')
+    expect(saturday).toMatchObject({ rainMm: 0, maxWindMph: 8, maxGustMph: 12, maxTempC: 24 })
+    expect(saturday.rainProb).toBeLessThanOrEqual(0.1)
+  })
+
+  it('keeps every Saturday daytime hour calm, warmest from 11:00 to 18:00', async () => {
+    const forecast = await forecastAt('2027-06-19T07:00', options)
+    const daytime = forecast.hours.slice(0, 14)
+    expect(daytime.every((hour) => hour.windMph === 8 && hour.rainMm === 0)).toBe(true)
+    expect(hourAt(forecast, '2027-06-19T10:00').tempC).toBeLessThan(17)
+    expect(hourAt(forecast, '2027-06-19T14:00').tempC).toBe(24)
+    expect(hourAt(forecast, '2027-06-19T18:00').tempC).toBeLessThan(17)
+  })
+
+  it('turns Sunday showery', async () => {
+    const sunday = dayOn(await forecastAt('2027-06-14T08:00', options), '2027-06-20')
+    expect(sunday.rainProb).toBe(0.6)
   })
 })
 

@@ -1,5 +1,6 @@
-// Seeds the demo world: user "Sam", home (Clapham) and work (Shoreditch) places,
-// and the built-in activities with default thresholds. Idempotent (onConflictDoNothing).
+// Seeds the demo world: user "Sam" with home (Clapham) and work (Shoreditch), public places
+// anyone can ask about (Brighton seafront, Manchester, Edinburgh), and the built-in activities
+// with default thresholds. Idempotent (onConflictDoNothing).
 // Run: `bun run db:seed`. Routines are added later via chat / features.
 import { pathToFileURL } from 'node:url'
 import { getEnv } from '@/config/env'
@@ -17,10 +18,11 @@ export function seed(db: Db): void {
       .onConflictDoNothing()
       .run()
 
-    const sam = new Set(['place-clapham', 'place-shoreditch'])
-    for (const p of SEEDED_PLACES) {
+    for (const place of SEEDED_PLACES) {
+      // Public places belong to nobody (user_id null); the rest are Sam's.
+      const userId = place.kind === 'public' ? null : DEMO_USER_ID
       tx.insert(places)
-        .values({ ...p, userId: sam.has(p.id) ? DEMO_USER_ID : null })
+        .values({ ...place, userId })
         .onConflictDoNothing()
         .run()
     }

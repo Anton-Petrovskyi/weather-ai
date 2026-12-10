@@ -1,0 +1,1 @@
+ALTER TABLE `places` ADD `tags` text DEFAULT '[]' NOT NULL;

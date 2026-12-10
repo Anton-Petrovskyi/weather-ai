@@ -16,16 +16,25 @@ export interface ForecastHour {
   isDaylight: boolean
 }
 
+/**
+ * One day's summary, like a Met Office day forecast: rain, wind and gusts cover the DAYTIME
+ * hours 07:00–21:00 local (a breezy night does not spoil a calm day); temperatures cover the
+ * whole calendar date, so minTempC is usually the overnight low.
+ */
 export interface ForecastDay {
   /** Local calendar date, YYYY-MM-DD (Europe/London). */
   date: string
+  /** Whole-day low. */
   minTempC: number
+  /** Whole-day high. */
   maxTempC: number
-  /** Probability of any meaningful rain during the day, 0–1. */
+  /** Probability of any meaningful rain during the daytime, 0–1. */
   rainProb: number
-  /** Total expected precipitation for the day in mm. */
+  /** Total expected precipitation over the daytime in mm. */
   rainMm: number
+  /** Strongest daytime wind. */
   maxWindMph: number
+  /** Strongest daytime gust. */
   maxGustMph: number
   /** ISO 8601 with offset. */
   sunrise: string

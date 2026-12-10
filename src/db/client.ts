@@ -1,14 +1,16 @@
 // SQLite connection via better-sqlite3 + Drizzle (Node only, never bun:sqlite).
-// `createDb(url)` opens a connection; `getDb()` is a lazy process-wide singleton from env.
+// `createDb(url)` opens a connection; the server keeps one for its lifetime (server/deps.ts).
 // No IO happens at import time.
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import Database from 'better-sqlite3'
 import { type BetterSQLite3Database, drizzle } from 'drizzle-orm/better-sqlite3'
-import { getEnv } from '@/config/env'
+import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core'
 import * as schema from './schema'
 
 export type Db = BetterSQLite3Database<typeof schema>
+/** The database or an open transaction on it: writes that must run inside one take this. */
+export type DbExecutor = BaseSQLiteDatabase<'sync', Database.RunResult, typeof schema>
 
 export interface DbHandle {
   db: Db
@@ -22,11 +24,4 @@ export function createDb(url: string): DbHandle {
   sqlite.pragma('foreign_keys = ON')
   const db = drizzle({ client: sqlite, schema })
   return { db, sqlite }
-}
-
-let handle: DbHandle | undefined
-
-export function getDb(): Db {
-  handle ??= createDb(getEnv().DATABASE_URL)
-  return handle.db
 }

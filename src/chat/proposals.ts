@@ -1,0 +1,78 @@
+// Offers the user can accept or decline: saving a routine they described, or remembering an
+// ad-hoc ("other") activity. Nothing is written here; the database changes only after a Yes
+// (actions.ts).
+import {
+  ROUTINE_NEEDS_DETAILS_REPLY,
+  renderCustomActivityOffer,
+  renderRoutineConfirmation,
+  renderUnknownPlace,
+} from '@/core/answer/reply-templates'
+import { type Intent, OTHER_ACTIVITY } from '@/core/intent/schema'
+import { resolvePlace } from '@/core/places/resolve-place'
+import type { KnownPlace } from '@/core/places/types'
+import { routineFromDraft } from '@/core/routines/routine-from-draft'
+import type { Conversation } from './conversation'
+import { plainReply, type ReplyDraft } from './reply-draft'
+import type { ChatActivity, PendingAction } from './types'
+
+/** Routines are cycling commutes unless the user named another activity. */
+const DEFAULT_ROUTINE_ACTIVITY_ID = 'cycling'
+
+export function proposeRoutine(conversation: Conversation, intent: Intent): ReplyDraft {
+  if (intent.routine === null) {
+    return plainReply('clarification', ROUTINE_NEEDS_DETAILS_REPLY, 'routine:needs_details')
+  }
+  const { places, activities } = conversation.context
+  const result = routineFromDraft(intent.routine, (label) => savedPlaceId(label, places))
+  if (result.status === 'unknown_place') {
+    return plainReply('clarification', renderUnknownPlace(result.label), 'routine:unknown_place')
+  }
+  const { routine } = result
+  const text = renderRoutineConfirmation({
+    startLabel: labelOf(routine.startPlaceId, places),
+    endLabel: routine.endPlaceId === null ? null : labelOf(routine.endPlaceId, places),
+    days: intent.routine.days,
+    departTime: routine.departTime,
+  })
+  const action: PendingAction = {
+    type: 'save_routine',
+    status: 'pending',
+    activityId: routineActivityId(intent, activities),
+    routine,
+  }
+  return { ...plainReply('confirm_routine', text, 'confirm_routine'), action }
+}
+
+/** Adds "Want me to remember paddleboarding…?" to an answer about an unsaved activity. */
+export function withCustomActivityOffer(answer: ReplyDraft, intent: Intent): ReplyDraft {
+  const activityText = intent.activity === OTHER_ACTIVITY ? intent.activityText : null
+  if (activityText === null || answer.kind !== 'answer') return answer
+  const action: PendingAction = {
+    type: 'save_custom_activity',
+    status: 'pending',
+    activityText,
+    conditions: intent.customConditions,
+  }
+  return {
+    ...answer,
+    kind: 'offer_activity',
+    text: `${answer.text} ${renderCustomActivityOffer(activityText)}`,
+    action,
+    details: { ...answer.details, decision: `${answer.details.decision}+offer_activity` },
+  }
+}
+
+/** Routines need a stored place: postcodes (ad-hoc places) are not accepted. */
+function savedPlaceId(label: string, places: readonly KnownPlace[]): string | null {
+  const resolution = resolvePlace({ placeRef: label, activityId: null, places, postcodes: {} })
+  return resolution.status === 'resolved' ? resolution.place.id : null
+}
+
+function labelOf(placeId: string, places: readonly KnownPlace[]): string {
+  return places.find((place) => place.id === placeId)?.label ?? placeId
+}
+
+function routineActivityId(intent: Intent, activities: readonly ChatActivity[]): string {
+  const named = activities.find((activity) => activity.id === intent.activity)
+  return named?.id ?? DEFAULT_ROUTINE_ACTIVITY_ID
+}

@@ -2,14 +2,19 @@
 import { pathToFileURL } from 'node:url'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { getEnv } from '@/config/env'
-import { createDb } from './client'
+import { createDb, type Db } from './client'
 
 export const MIGRATIONS_FOLDER = './src/db/migrations'
+
+/** Migrates an open connection (tests use this on an in-memory database). */
+export function applyMigrations(db: Db): void {
+  migrate(db, { migrationsFolder: MIGRATIONS_FOLDER })
+}
 
 export function runMigrations(url: string): void {
   const { db, sqlite } = createDb(url)
   try {
-    migrate(db, { migrationsFolder: MIGRATIONS_FOLDER })
+    applyMigrations(db)
   } finally {
     sqlite.close()
   }
