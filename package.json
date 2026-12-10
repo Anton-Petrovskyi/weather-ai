@@ -1,0 +1,61 @@
+{
+  "name": "weather-ai",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.2.21",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite dev --port 3000",
+    "build": "vite build",
+    "start": "srvx --prod -s ../client dist/server/server.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:evals": "vitest run --config vitest.evals.config.ts",
+    "check": "bun run typecheck && bun run lint && bun run test",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx src/db/migrate.ts",
+    "db:seed": "tsx src/db/seed.ts",
+    "db:reset": "tsx src/db/reset.ts",
+    "llm:pull": "tsx scripts/llm-pull.ts",
+    "llm:check": "tsx scripts/llm-check.ts",
+    "setup": "tsx scripts/install-check.ts && bun run db:reset && bun run llm:check",
+    "demo:reset": "tsx scripts/demo-reset.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/openai-compatible": "^3.0.103",
+    "@tailwindcss/vite": "^4.1.18",
+    "@tanstack/react-router": "1.171.0",
+    "@tanstack/react-start": "1.170.1",
+    "ai": "^7.1.4",
+    "better-sqlite3": "^13.2.0",
+    "chrono-node": "^2.10.3",
+    "drizzle-orm": "^0.45.4",
+    "luxon": "^3.7.2",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "rrule": "^2.8.1",
+    "srvx": "^1.0.8",
+    "tailwindcss": "^4.1.18",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/luxon": "^3.7.6",
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.0.1",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.2",
+    "vite": "^8.0.0",
+    "vitest": "^5.1.2"
+  },
+  "trustedDependencies": []
+}

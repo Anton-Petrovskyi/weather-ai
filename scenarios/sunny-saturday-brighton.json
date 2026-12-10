@@ -1,0 +1,12 @@
+{
+  "id": "sunny-saturday-brighton",
+  "description": "Dry, bright and light winds in Brighton on Saturday from late morning.",
+  "regionId": "brighton",
+  "overlays": [
+    {
+      "from": "2026-12-19T10:00",
+      "to": "2026-12-19T15:00",
+      "set": { "rainProb": 0.05, "rainMm": 0, "windMph": 6, "tempC": 12 }
+    }
+  ]
+}

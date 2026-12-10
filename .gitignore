@@ -1,0 +1,27 @@
+# deps
+node_modules
+
+# build output
+dist
+dist-ssr
+.output
+.nitro
+.tanstack
+.vinxi
+
+# local data (sqlite db, simulated clock state)
+data/*
+!data/.gitkeep
+
+# env (commit .env.example only)
+.env
+.env.*
+!.env.example
+*.local
+
+# misc
+.DS_Store
+coverage
+*.log
+
+.claude/*

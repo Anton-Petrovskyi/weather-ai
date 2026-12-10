@@ -1,0 +1,48 @@
+{
+  "id": "flip-flop",
+  "description": "Forecast for Wednesday's commute keeps changing between rain and dry with each issue.",
+  "regionId": "london",
+  "overlays": [],
+  "versions": [
+    {
+      "issuedAt": "2026-12-14T09:00",
+      "overlays": [
+        {
+          "from": "2026-12-16T07:00",
+          "to": "2026-12-16T10:00",
+          "set": { "rainProb": 0.8, "rainMm": 2.5 }
+        }
+      ]
+    },
+    {
+      "issuedAt": "2026-12-14T15:00",
+      "overlays": [
+        {
+          "from": "2026-12-16T07:00",
+          "to": "2026-12-16T10:00",
+          "set": { "rainProb": 0.15, "rainMm": 0 }
+        }
+      ]
+    },
+    {
+      "issuedAt": "2026-12-14T21:00",
+      "overlays": [
+        {
+          "from": "2026-12-16T07:00",
+          "to": "2026-12-16T10:00",
+          "set": { "rainProb": 0.75, "rainMm": 2 }
+        }
+      ]
+    },
+    {
+      "issuedAt": "2026-12-15T09:00",
+      "overlays": [
+        {
+          "from": "2026-12-16T07:00",
+          "to": "2026-12-16T10:00",
+          "set": { "rainProb": 0.2, "rainMm": 0.1 }
+        }
+      ]
+    }
+  ]
+}

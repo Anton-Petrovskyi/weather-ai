@@ -1,0 +1,88 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "ignoreUnknown": true,
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/dist",
+      "!**/.output",
+      "!**/src/routeTree.gen.ts",
+      "!**/src/db/migrations/meta",
+      "!**/src/styles.css",
+      "!**/*.md"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "semicolons": "asNeeded"
+    }
+  },
+  "assist": { "actions": { "source": { "organizeImports": "on" } } },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended"
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/core/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "better-sqlite3": "src/core is pure: no database access.",
+                  "ai": "src/core is pure: the LLM lives behind src/providers/llm.",
+                  "node:fs": "src/core is pure: no IO.",
+                  "fs": "src/core is pure: no IO."
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "**/db",
+                      "**/db/**",
+                      "**/providers",
+                      "**/providers/**",
+                      "**/server",
+                      "**/server/**",
+                      "**/engine",
+                      "**/engine/**",
+                      "@/db",
+                      "@/db/**",
+                      "@/providers",
+                      "@/providers/**",
+                      "@/server",
+                      "@/server/**",
+                      "@/engine",
+                      "@/engine/**",
+                      "drizzle-orm",
+                      "drizzle-orm/**",
+                      "@ai-sdk/**"
+                    ],
+                    "message": "src/core must stay pure: it may not import from src/db, src/providers, src/server or src/engine. Pass data and a Clock in as arguments instead."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

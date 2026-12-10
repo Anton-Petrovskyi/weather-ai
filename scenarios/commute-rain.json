@@ -1,0 +1,12 @@
+{
+  "id": "commute-rain",
+  "description": "Heavy rain over London during Tuesday's morning commute.",
+  "regionId": "london",
+  "overlays": [
+    {
+      "from": "2026-12-15T07:00",
+      "to": "2026-12-15T10:00",
+      "set": { "rainProb": 0.85, "rainMm": 3.2, "windMph": 14 }
+    }
+  ]
+}

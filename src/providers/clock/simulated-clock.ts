@@ -1,0 +1,31 @@
+// In-memory simulated clock for demos and tests: starts at a fixed time and only moves
+// when told to (set/advance). Persistence across processes lives in sim-clock-store.ts.
+import { DateTime, type Duration } from 'luxon'
+import { CLOCK_ZONE, type Clock } from './clock'
+
+/** Demo start: Monday 14 Dec 2026, 08:00 London time. */
+export const DEMO_START: DateTime = DateTime.fromObject(
+  { year: 2026, month: 12, day: 14, hour: 8, minute: 0 },
+  { zone: CLOCK_ZONE },
+)
+
+export class SimulatedClock implements Clock {
+  private current: DateTime
+
+  constructor(start: DateTime = DEMO_START) {
+    this.current = start.setZone(CLOCK_ZONE)
+  }
+
+  now(): DateTime {
+    return this.current
+  }
+
+  set(dt: DateTime): void {
+    this.current = dt.setZone(CLOCK_ZONE)
+  }
+
+  advance(by: Duration): DateTime {
+    this.current = this.current.plus(by)
+    return this.current
+  }
+}

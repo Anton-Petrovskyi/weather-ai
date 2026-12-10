@@ -1,0 +1,69 @@
+[
+  {
+    "text": "Will I need an umbrella tomorrow?",
+    "expected": {
+      "kind": "activity_check",
+      "activity": "umbrella",
+      "placeRef": null,
+      "timeRef": "tomorrow"
+    }
+  },
+  {
+    "text": "Is Saturday good for the beach in Brighton?",
+    "expected": {
+      "kind": "activity_check",
+      "activity": "beach",
+      "placeRef": "Brighton",
+      "timeRef": "Saturday"
+    }
+  },
+  {
+    "text": "Can I cycle home at 6?",
+    "expected": {
+      "kind": "activity_check",
+      "activity": "cycling",
+      "placeRef": "home",
+      "timeRef": "at 6"
+    }
+  },
+  {
+    "text": "What's the weather like in Manchester this afternoon?",
+    "expected": {
+      "kind": "forecast",
+      "activity": null,
+      "placeRef": "Manchester",
+      "timeRef": "this afternoon"
+    }
+  },
+  {
+    "text": "I cycle to work every weekday at 8:15",
+    "expected": {
+      "kind": "add_routine",
+      "activity": "cycling",
+      "placeRef": "work",
+      "timeRef": "every weekday at 8:15"
+    }
+  },
+  {
+    "text": "Is it dry enough to walk the dog in SW4 tonight?",
+    "expected": {
+      "kind": "activity_check",
+      "activity": "other",
+      "placeRef": "SW4",
+      "timeRef": "tonight"
+    }
+  },
+  {
+    "text": "That rain warning this morning was wrong",
+    "expected": {
+      "kind": "feedback",
+      "activity": null,
+      "placeRef": null,
+      "timeRef": "this morning"
+    }
+  },
+  {
+    "text": "Tell me a joke",
+    "expected": { "kind": "unknown", "activity": null, "placeRef": null, "timeRef": null }
+  }
+]
